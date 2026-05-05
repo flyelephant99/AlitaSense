@@ -1,0 +1,16 @@
+# Ontop SPARQL endpoint 元数据 (用于 /portal 浏览器视图)
+title = "AlitaSense · 蓝象工商数据 SPARQL endpoint"
+description = "由 Ontop 5.1.3 提供 · TBox: 蓝象工商数据0503.ttl"
+
+[[tabGroups]]
+name = "示例查询"
+
+  [[tabGroups.tabs]]
+  name = "查询所有企业 (LIMIT 5)"
+  query = """
+PREFIX lx: <http://lanxiang.com/ore/ontology#>
+SELECT ?e ?name WHERE {
+  ?e a lx:Enterprise ;
+     lx:hasName ?name .
+} LIMIT 5
+"""

@@ -1,0 +1,99 @@
+services:
+  pg:
+    image: postgres:15-alpine
+    container_name: alita-pg
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-lanxiang_business}
+      POSTGRES_USER: ${POSTGRES_USER:-alitasense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./data/seed:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alitasense} -d ${POSTGRES_DB:-lanxiang_business}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  ontop:
+    # 官方镜像 — spec.md §12.1，禁源码 build
+    image: ontop/ontop:5.1.3
+    container_name: alita-ontop
+    depends_on:
+      pg:
+        condition: service_healthy
+    environment:
+      ONTOP_ONTOLOGY_FILE: /opt/ontop/input/ontology.ttl
+      ONTOP_MAPPING_FILE: /opt/ontop/input/mapping.obda
+      ONTOP_PROPERTIES_FILE: /opt/ontop/input/ontop.properties
+      ONTOP_PORTAL_FILE: /opt/ontop/input/portal.toml
+      ONTOP_CORS_ALLOWED_ORIGINS: "*"
+      ONTOP_DEV_MODE: "true"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./ontology/tbox:/opt/ontop/input/tbox:ro
+      - ./ontology/mappings:/opt/ontop/input/mappings:ro
+      - ./apps/ontop/ontop.properties:/opt/ontop/input/ontop.properties:ro
+      - ./apps/ontop/portal.toml:/opt/ontop/input/portal.toml:ro
+      - ./apps/ontop/jdbc:/opt/ontop/jdbc:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/sparql?query=ASK%20%7B%7D || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 20s
+
+  agent:
+    build:
+      context: ./apps/agent
+      dockerfile: Dockerfile
+    container_name: alita-agent
+    depends_on:
+      pg:
+        condition: service_healthy
+      ontop:
+        condition: service_healthy
+    environment:
+      ALITA_ENV: docker
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_MODEL: ${LLM_MODEL:-gpt-5.4}
+      ONTOP_URL: http://ontop:8080/sparql
+      POSTGRES_HOST: pg
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB:-lanxiang_business}
+      POSTGRES_USER: ${POSTGRES_USER:-alitasense}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      ALITA_LOG_LEVEL: ${ALITA_LOG_LEVEL:-INFO}
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./ontology:/app/ontology:ro
+      - ./tests:/app/tests:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python -c 'import httpx; httpx.get(\"http://localhost:8000/health\", timeout=2)' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    container_name: alita-web
+    depends_on:
+      agent:
+        condition: service_healthy
+    environment:
+      AGENT_URL: http://agent:8000
+    ports:
+      - "3000:3000"
+
+volumes:
+  pg_data:
+    name: alita-pg-data
