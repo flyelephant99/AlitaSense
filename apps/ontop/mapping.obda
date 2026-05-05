@@ -39,7 +39,7 @@ target      data:enterprise/{enterprise_id} :hasHistoryLegalPerson data:legal_re
             data:legal_rep/{id} a :EnterpriseLegalPersonHistory ;
                 :person_name "{person_name}"^^xsd:string ;
                 :person_id "{id}"^^xsd:string ;
-                :start_date "{start_date}"^^xsd:date .
+                :start_date "{start_date}"^^xsd:string .
 source      SELECT id, enterprise_id, person_name, start_date
             FROM t_legal_rep
 
@@ -49,8 +49,8 @@ target      data:shareholder/{id} a :企业股东 ;
                 :shareholder_name "{shareholder_name}"^^xsd:string ;
                 :shareholder_type "{shareholder_kind}"^^xsd:string ;
                 :shareholder_percent "{share_ratio}"^^xsd:string ;
-                :is_history "{is_history}"^^xsd:boolean ;
-                :subscribed_capital "{subscribed_capital}"^^xsd:decimal ;
+                :is_history "{is_history}"^^xsd:string ;
+                :subscribed_capital "{subscribed_capital}"^^xsd:string ;
                 :contributed_capital "{paid_capital}"^^xsd:decimal .
 source      SELECT id, child_enterprise_id, shareholder_name, shareholder_kind,
                    share_ratio, is_history, subscribed_capital, paid_capital
@@ -116,7 +116,7 @@ target      data:director/{id} a :CompanyDirectorAndSupervisor ;
                 :entity_name "{person_name}"^^xsd:string ;
                 :position "{position}"^^xsd:string ;
                 :person_rank "{position_kind}"^^xsd:string ;
-                :start_date "{start_date}"^^xsd:date .
+                :start_date "{start_date}"^^xsd:string .
 source      SELECT id, enterprise_id, person_name, position, position_kind, start_date
             FROM t_board_member
 

@@ -1102,12 +1102,6 @@
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:comment "自 schema 导入：字段 subscribed_date" .
 
-:contributed_capital rdf:type owl:DatatypeProperty ;
-    rdfs:label "contributed_capital" ;
-    rdfs:domain :EnterpriseOutboundInvestment ;
-    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
-    rdfs:comment "自 schema 导入：字段 contributed_capital" .
-
 :investee_regist_capital rdf:type owl:DatatypeProperty ;
     rdfs:label "investee_regist_capital" ;
     rdfs:domain :EnterpriseOutboundInvestment ;
@@ -1564,23 +1558,11 @@
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:comment "自 schema 导入：字段 credit_code" .
 
-:contributed_capital rdf:type owl:DatatypeProperty ;
-    rdfs:label "contributed_capital" ;
-    rdfs:domain :企业股东 ;
-    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
-    rdfs:comment "自 schema 导入：字段 contributed_capital" .
-
 :subscribed_capital_ccy_code rdf:type owl:DatatypeProperty ;
     rdfs:label "subscribed_capital_ccy_code" ;
     rdfs:domain :企业股东 ;
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:comment "自 schema 导入：字段 subscribed_capital_ccy_code" .
-
-:subscribed_capital rdf:type owl:DatatypeProperty ;
-    rdfs:label "subscribed_capital" ;
-    rdfs:domain :企业股东 ;
-    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
-    rdfs:comment "自 schema 导入：字段 subscribed_capital" .
 
 :shareholder_percent rdf:type owl:DatatypeProperty ;
     rdfs:label "shareholder_percent" ;
@@ -2296,12 +2278,6 @@
     rdfs:domain :ShareRatioInfo ;
     rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
     rdfs:comment "认缴金额（万元人民币）" .
-
-:subscribed_capital rdf:type owl:DatatypeProperty ;
-    rdfs:label "subscribed_capital" ;
-    rdfs:domain :ShareRatioInfo ;
-    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
-    rdfs:comment "认缴金额（万，原币种）" .
 
 :hasBid rdf:type owl:ObjectProperty ;
     rdfs:label "参与招投标" ;

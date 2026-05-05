@@ -20,9 +20,9 @@ TBOX_PATH = Path(__file__).resolve().parents[4] / "tests" / "蓝象工商数据0
 # ============================================================================
 
 KNOWN_CONFLICTS = {
-    "subscribed_capital",       # decimal × string
+    # 用户在活体验证后从 TBox 中移除了 subscribed_capital / actual_capital /
+    # contributed_capital 的重复定义，剩余 5 个冲突。
     "subscribed_capital_cny",   # decimal × string
-    "contributed_capital",      # decimal × string
     "is_history",               # boolean × string
     "is_valid",                 # boolean × string
     "start_date",               # date × string
@@ -31,13 +31,16 @@ KNOWN_CONFLICTS = {
 
 
 @pytest.mark.skipif(not TBOX_PATH.exists(), reason="TBox 用户输入文件未就位")
-def test_lanxiang_tbox_has_seven_conflicts() -> None:
-    """蓝象 TBox 当前实测：7 个 datatype property 多 range 冲突。"""
+def test_lanxiang_tbox_has_known_conflicts() -> None:
+    """蓝象 TBox 当前实测：5 个 datatype property 多 range 冲突。
+
+    若数字变化（用户继续编辑 TBox），更新 KNOWN_CONFLICTS 并在 commit 中说明原因。
+    """
     tbox = load_tbox(TBOX_PATH)
     conflicts = find_type_conflicts(tbox)
     found_short = {c.short_property for c in conflicts}
     assert KNOWN_CONFLICTS == found_short, (
-        f"TBox 冲突清单变化（unexpected）：\n"
+        f"TBox 冲突清单变化：\n"
         f"  expected = {sorted(KNOWN_CONFLICTS)}\n"
         f"  found    = {sorted(found_short)}"
     )
