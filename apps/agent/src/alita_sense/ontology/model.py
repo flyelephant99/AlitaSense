@@ -54,8 +54,19 @@ class DataProperty:
     iri: str
     labels: Labels
     domains: frozenset[str]
-    range_xsd: str | None     # 单值 xsd 类型
+    range_xsds: frozenset[str]   # 全部声明的 xsd 类型；多于 1 即冲突
     parents: frozenset[str]
+
+    @property
+    def range_xsd(self) -> str | None:
+        """便利访问：单一 range 时返回它，冲突或缺失时返回 None。"""
+        if len(self.range_xsds) == 1:
+            return next(iter(self.range_xsds))
+        return None
+
+    @property
+    def has_type_conflict(self) -> bool:
+        return len(self.range_xsds) > 1
 
 
 @dataclass(frozen=True)

@@ -1396,12 +1396,6 @@
     rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
     rdfs:comment "自 schema 导入：字段 organization_code" .
 
-:actual_capital rdf:type owl:DatatypeProperty ;
-    rdfs:label "actual_capital" ;
-    rdfs:domain :企业 ;
-    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
-    rdfs:comment "自 schema 导入：字段 actual_capital" .
-
 :revoke_date rdf:type owl:DatatypeProperty ;
     rdfs:label "revoke_date" ;
     rdfs:domain :企业 ;

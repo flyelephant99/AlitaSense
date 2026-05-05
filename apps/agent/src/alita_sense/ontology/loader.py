@@ -112,12 +112,10 @@ def _extract_data_properties(g: Graph) -> dict[str, DataProperty]:
         domains = frozenset(
             str(d) for d in g.objects(p, RDFS.domain) if not isinstance(d, BNode)
         )
-        # data property 的 range 是 xsd 类型（URIRef）
-        range_xsd: str | None = None
-        for r in g.objects(p, RDFS.range):
-            if not isinstance(r, BNode):
-                range_xsd = str(r)
-                break
+        # data property 的 range 是 xsd 类型；多 range 即冲突
+        range_xsds = frozenset(
+            str(r) for r in g.objects(p, RDFS.range) if not isinstance(r, BNode)
+        )
         parents = frozenset(
             str(par) for par in g.objects(p, RDFS.subPropertyOf)
             if not isinstance(par, BNode)
@@ -126,7 +124,7 @@ def _extract_data_properties(g: Graph) -> dict[str, DataProperty]:
             iri=iri,
             labels=_labels_for(g, p),
             domains=domains,
-            range_xsd=range_xsd,
+            range_xsds=range_xsds,
             parents=parents,
         )
     return out

@@ -7,19 +7,6 @@ rdfs:       http://www.w3.org/2000/01/rdf-schema#
 
 [MappingDeclaration] @collection [[
 
-# =============================================================================
-# AlitaSense · M1.08 R2RML/OBDA mapping · 9 PG 表 ↔ TBox 类
-# =============================================================================
-# 命名空间策略：
-#   :        本体术语（class, property）— ontofly.dev/ontology
-#   data:    实例 IRI 命名空间 — lanxiang.com/data
-# 实例 IRI 模板：data:enterprise/{id}, data:shareholder/{id}, ...
-# =============================================================================
-
-
-# -----------------------------------------------------------------------------
-# 1. Enterprise 基础信息 (t_enterprise_basic → :Enterprise)
-# -----------------------------------------------------------------------------
 mappingId   Enterprise-basic
 target      data:enterprise/{id} a :Enterprise ;
                 :entity_id "{id}"^^xsd:string ;
@@ -37,11 +24,6 @@ source      SELECT id, name, credit_code, organization_code, registration_number
             FROM t_enterprise_basic
             WHERE name IS NOT NULL
 
-
-# -----------------------------------------------------------------------------
-# 2. Enterprise → RegisteredCapitalHistory (注册资本历史)
-# 服务 Q002 注册资本查询；t_enterprise_basic 单行 → 1 条 history 记录
-# -----------------------------------------------------------------------------
 mappingId   Enterprise-hasHistoryCapital
 target      data:enterprise/{id} :hasHistoryCapital data:reg_cap_hist/{id} .
             data:reg_cap_hist/{id} a :EnterpriseRegisteredCapitalHistory ;
@@ -52,33 +34,22 @@ source      SELECT id, registered_capital, currency_code
             FROM t_enterprise_basic
             WHERE registered_capital IS NOT NULL
 
-
-# -----------------------------------------------------------------------------
-# 3. Enterprise → LegalPersonHistory (法定代表人历史)
-# 来源：t_legal_rep（独立表）
-# -----------------------------------------------------------------------------
 mappingId   LegalPerson-history
 target      data:enterprise/{enterprise_id} :hasHistoryLegalPerson data:legal_rep/{id} .
             data:legal_rep/{id} a :EnterpriseLegalPersonHistory ;
                 :person_name "{person_name}"^^xsd:string ;
                 :person_id "{id}"^^xsd:string ;
-                :start_date "{start_date}"^^xsd:string .
+                :start_date "{start_date}"^^xsd:date .
 source      SELECT id, enterprise_id, person_name, start_date
             FROM t_legal_rep
 
-
-# -----------------------------------------------------------------------------
-# 4. 企业股东 (t_shareholder → :企业股东)
-# 注意：本体里这个类的 IRI 是中文 :企业股东
-# 服务 Q016 / Q017 / Q019 / Q022 / Q025-Q028
-# -----------------------------------------------------------------------------
 mappingId   Shareholder-info
 target      data:shareholder/{id} a :企业股东 ;
                 :shareholder_id "{id}"^^xsd:string ;
                 :shareholder_name "{shareholder_name}"^^xsd:string ;
                 :shareholder_type "{shareholder_kind}"^^xsd:string ;
-                :shareholder_percent "{share_ratio}"^^xsd:decimal ;
-                :is_history "{is_history}"^^xsd:string ;
+                :shareholder_percent "{share_ratio}"^^xsd:string ;
+                :is_history "{is_history}"^^xsd:boolean ;
                 :subscribed_capital "{subscribed_capital}"^^xsd:decimal ;
                 :contributed_capital "{paid_capital}"^^xsd:decimal .
 source      SELECT id, child_enterprise_id, shareholder_name, shareholder_kind,
@@ -95,12 +66,6 @@ target      data:shareholder/{id} :investsIn data:enterprise/{child_enterprise_i
 source      SELECT id, child_enterprise_id FROM t_shareholder
             WHERE child_enterprise_id IS NOT NULL
 
-
-# -----------------------------------------------------------------------------
-# 5. 行政处罚 (t_punishment → :AdministrativePenalty)
-# 注意：这个类的属性 IRI 大量使用中文（:罚款金额, :违法事实 等）
-# 服务 Q012 / Q020
-# -----------------------------------------------------------------------------
 mappingId   Penalty-info
 target      data:penalty/{id} a :AdministrativePenalty ;
                 :罚款金额 "{punish_amount}"^^xsd:string ;
@@ -116,11 +81,6 @@ mappingId   Penalty-initiates
 target      data:enterprise/{enterprise_id} :initiates_event data:penalty/{id} .
 source      SELECT id, enterprise_id FROM t_punishment
 
-
-# -----------------------------------------------------------------------------
-# 6. 招投标 (t_bid → :BiddingInfo)
-# 服务 Q013 / Q021
-# -----------------------------------------------------------------------------
 mappingId   Bid-info
 target      data:bid/{id} a :BiddingInfo ;
                 :rid "{id}"^^xsd:string ;
@@ -138,11 +98,6 @@ mappingId   Bid-link
 target      data:enterprise/{enterprise_id} :hasBid data:bid/{id} .
 source      SELECT id, enterprise_id FROM t_bid
 
-
-# -----------------------------------------------------------------------------
-# 7. 融资 (t_financing → :EnterpriseFundingInfo)
-# 服务 Q014
-# -----------------------------------------------------------------------------
 mappingId   Funding-info
 target      data:funding/{id} a :EnterpriseFundingInfo ;
                 :financing_date "{financing_date}"^^xsd:string ;
@@ -156,17 +111,12 @@ mappingId   Funding-initiates
 target      data:enterprise/{enterprise_id} :initiates_event data:funding/{id} .
 source      SELECT id, enterprise_id FROM t_financing
 
-
-# -----------------------------------------------------------------------------
-# 8. 董监高 (t_board_member → :CompanyDirectorAndSupervisor)
-# 服务 Q015
-# -----------------------------------------------------------------------------
 mappingId   BoardMember-info
 target      data:director/{id} a :CompanyDirectorAndSupervisor ;
                 :entity_name "{person_name}"^^xsd:string ;
-                :title_code "{position}"^^xsd:string ;
+                :position "{position}"^^xsd:string ;
                 :person_rank "{position_kind}"^^xsd:string ;
-                :start_date "{start_date}"^^xsd:string .
+                :start_date "{start_date}"^^xsd:date .
 source      SELECT id, enterprise_id, person_name, position, position_kind, start_date
             FROM t_board_member
 
@@ -174,16 +124,11 @@ mappingId   BoardMember-belongsToOrg
 target      data:director/{id} :belongsToOrg data:enterprise/{enterprise_id} .
 source      SELECT id, enterprise_id FROM t_board_member
 
-
-# -----------------------------------------------------------------------------
-# 9. 对外投资 (t_investment → :EnterpriseOutboundInvestment)
-# 服务 Q018 / Q029（循环持股，由 M2 PG 视图 + R2RML 派生属性补齐）
-# -----------------------------------------------------------------------------
 mappingId   Investment-info
 target      data:investment/{id} a :EnterpriseOutboundInvestment ;
                 :investee_name "{target_id}"^^xsd:string ;
-                :subscribed_capital "{invest_amount}"^^xsd:decimal ;
-                :shareholder_percent "{share_ratio}"^^xsd:decimal ;
+                :invest_amount "{invest_amount}"^^xsd:string ;
+                :shareholder_percent "{share_ratio}"^^xsd:string ;
                 :subscribed_date "{invest_date}"^^xsd:string ;
                 :is_ipo "{target_is_ipo}"^^xsd:string .
 source      SELECT id, investor_enterprise_id AS investor_id, target_enterprise_id AS target_id,
@@ -194,18 +139,12 @@ mappingId   Investment-initiates
 target      data:enterprise/{investor_id} :initiates_event data:investment/{id} .
 source      SELECT id, investor_enterprise_id AS investor_id FROM t_investment
 
-
-# -----------------------------------------------------------------------------
-# 10. 担保 (t_guarantee → :GuaranteeInfo)
-# 注意：本体属性 IRI 使用中文（:担保事项描述, :担保开始日期 等）
-# 服务 Q030
-# -----------------------------------------------------------------------------
 mappingId   Guarantee-info
 target      data:guarantee/{id} a :GuaranteeInfo ;
                 :主体名称 "{guarantor_name}"^^xsd:string ;
                 :担保方名称 "{guarantor_name}"^^xsd:string ;
                 :关联公司 "{guaranteed_id}"^^xsd:string ;
-                :担保开始日期 "{guarantee_date}"^^xsd:string ;
+                :担保开始日期 "{guarantee_date}"^^xsd:date ;
                 :担保方式 "{guarantee_type}"^^xsd:string ;
                 :币种代码 "CNY"^^xsd:string .
 source      SELECT g.id, g.guarantor_enterprise_id AS guarantor_id,

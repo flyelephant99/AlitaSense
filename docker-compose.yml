@@ -18,8 +18,8 @@ services:
       retries: 12
 
   ontop:
-    # 官方镜像 — spec.md §12.1，禁源码 build
-    image: ontop/ontop:5.1.3
+    # Docker Hub 官方镜像
+    image: ontop/ontop
     container_name: alita-ontop
     depends_on:
       pg:
