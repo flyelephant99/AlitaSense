@@ -16,7 +16,8 @@ OBAC = TESTS_DIR / "obac_predicate_functions_builtin_v3.yaml"
 
 @pytest.mark.skipif(not TBOX.exists(), reason="TBox 用户输入文件未就位")
 def test_tbox_parses() -> None:
-    _, stats = load_tbox(TBOX)
+    tbox = load_tbox(TBOX)
+    stats = tbox.stats()
     # 蓝象工商数据 0503 的最小预期 (基于 M1.03 实测)
     assert stats.triples > 1000
     assert stats.classes >= 30

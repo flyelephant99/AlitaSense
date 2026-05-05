@@ -17,8 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from alita_sense.ontology.loader import load_tbox  # noqa: E402
 from alita_sense.obac.yaml_loader import load_obac_yaml  # noqa: E402
+from alita_sense.ontology.loader import load_tbox  # noqa: E402
 
 
 PROJECT_ROOT = ROOT.parent.parent
@@ -52,17 +52,27 @@ def verify_tbox(path: Path) -> bool:
         _err(f"文件不存在: {path}")
         return False
     try:
-        _, stats = load_tbox(path)
+        tbox = load_tbox(path)
     except Exception as e:  # noqa: BLE001
         _err(f"解析失败: {e}")
         return False
 
+    stats = tbox.stats()
     _ok("解析成功")
     _info("triples", stats.triples)
     _info("owl:Class", stats.classes)
     _info("owl:ObjectProperty", stats.object_properties)
     _info("owl:DatatypeProperty", stats.data_properties)
     _info("rdfs:subClassOf 公理", stats.sub_class_axioms)
+
+    # M1.06 增量：演示一个闭包查询
+    enterprise_iri = next(
+        (iri for iri in tbox.classes if iri.endswith("Enterprise")),
+        None,
+    )
+    if enterprise_iri is not None:
+        descendants = tbox.class_descendants(enterprise_iri)
+        _info("Enterprise 子类（闭包）", f"{len(descendants)} 个")
     return True
 
 
