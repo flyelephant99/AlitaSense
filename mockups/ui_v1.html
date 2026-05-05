@@ -1,0 +1,1495 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AlitaSense · 本体智能问数 · UI Mockup v3</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Noto+Serif+SC:wght@400;600;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ==================== DESIGN TOKENS ==================== */
+  :root, html[data-theme="dark"] {
+    --bg-void:        #06070D;
+    --bg-near:        #0B0D17;
+    --bg-card:        #11141F;
+    --bg-elev:        #161A28;
+    --bg-glass:       rgba(17, 20, 31, 0.6);
+    --bg-side:        rgba(11, 13, 23, 0.92);
+    --bg-code:        #050609;
+
+    --border-faint:   rgba(255,255,255,0.06);
+    --border-base:    rgba(255,255,255,0.10);
+    --border-strong:  rgba(255,255,255,0.18);
+
+    --text-primary:   #F0F3FA;
+    --text-secondary: #A8B0C2;
+    --text-tertiary:  #6B7385;
+    --text-faint:     #4A5263;
+
+    --particle-opacity: 0.55;
+    --ambient-opacity:  1;
+
+    --grad-aurora:    linear-gradient(135deg, #4DD6FF 0%, #8B5CF6 100%);
+    --grad-hero:      linear-gradient(135deg, #4DD6FF 0%, #8B5CF6 50%, #E879F9 100%);
+  }
+
+  /* Light theme overrides */
+  html[data-theme="light"] {
+    --bg-void:        #F4F6FB;
+    --bg-near:        #ECF0F7;
+    --bg-card:        #FFFFFF;
+    --bg-elev:        #F8FAFD;
+    --bg-glass:       rgba(255,255,255,0.75);
+    --bg-side:        rgba(248,250,253,0.92);
+    --bg-code:        #0F172A;
+
+    --border-faint:   rgba(11,13,23,0.06);
+    --border-base:    rgba(11,13,23,0.10);
+    --border-strong:  rgba(11,13,23,0.18);
+
+    --text-primary:   #0B0D17;
+    --text-secondary: #475569;
+    --text-tertiary:  #64748B;
+    --text-faint:     #94A3B8;
+
+    --particle-opacity: 0;
+    --ambient-opacity:  0.45;
+  }
+
+  :root {
+    --cyan:           #4DD6FF;
+    --cyan-deep:      #1A8FB8;
+    --violet:         #8B5CF6;
+    --violet-deep:    #6D28D9;
+    --magenta:        #E879F9;
+    --emerald:        #34D399;
+    --amber:          #FBBF24;
+    --rose:           #FB7185;
+
+    --glow-cyan:      0 0 40px rgba(77,214,255,0.35);
+    --glow-violet:    0 0 40px rgba(139,92,246,0.35);
+    --glow-emerald:   0 0 24px rgba(52,211,153,0.30);
+    --glow-rose:      0 0 24px rgba(251,113,133,0.30);
+
+    --font-display: 'Space Grotesk','Noto Serif SC',sans-serif;
+    --font-serif:   'Noto Serif SC',serif;
+    --font-mono:    'JetBrains Mono','SF Mono',monospace;
+    --font-sans:    'Inter','PingFang SC',sans-serif;
+
+    --radius-sm: 6px;
+    --radius:    10px;
+    --radius-lg: 16px;
+    --radius-xl: 24px;
+
+    --side-w: 240px;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  html, body {
+    background: var(--bg-void);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
+    transition: background 240ms ease, color 240ms ease;
+  }
+
+  ::-webkit-scrollbar { width:8px; height:8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(127,127,127,0.2); border-radius:4px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(127,127,127,0.4); }
+
+  /* ==================== AMBIENT BACKDROP ==================== */
+  .ambient {
+    position: fixed; inset:0; pointer-events:none; z-index:0;
+    opacity: var(--ambient-opacity);
+    transition: opacity 280ms;
+    background:
+      radial-gradient(ellipse at 18% 0%, rgba(139,92,246,0.18), transparent 50%),
+      radial-gradient(ellipse at 82% 30%, rgba(77,214,255,0.12), transparent 50%),
+      radial-gradient(ellipse at 50% 100%, rgba(232,121,249,0.08), transparent 60%);
+  }
+  html[data-theme="light"] .ambient {
+    background:
+      radial-gradient(ellipse at 15% 0%, rgba(139,92,246,0.10), transparent 50%),
+      radial-gradient(ellipse at 85% 30%, rgba(77,214,255,0.10), transparent 50%);
+  }
+  .ambient::before {
+    content:''; position:absolute; inset:0;
+    background-image:
+      linear-gradient(rgba(127,127,127,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(127,127,127,0.06) 1px, transparent 1px);
+    background-size: 60px 60px;
+    mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+    -webkit-mask-image: radial-gradient(ellipse at center, black 20%, transparent 80%);
+  }
+
+  .particles { position: fixed; inset:0; pointer-events:none; z-index:1; overflow:hidden; }
+  .particle {
+    position:absolute; width:2px; height:2px; border-radius:50%;
+    background: var(--cyan); box-shadow: 0 0 8px var(--cyan);
+    opacity: var(--particle-opacity); transition: opacity 240ms;
+    animation: float linear infinite;
+  }
+  .particle.violet { background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+  .particle.magenta { background: var(--magenta); box-shadow: 0 0 8px var(--magenta); }
+  @keyframes float {
+    0% { transform: translateY(110vh) translateX(0); opacity:0; }
+    10% { opacity: var(--particle-opacity); }
+    90% { opacity: var(--particle-opacity); }
+    100% { transform: translateY(-10vh) translateX(40px); opacity:0; }
+  }
+  @keyframes pulse {
+    0%,100% { opacity:1; transform:scale(1); }
+    50% { opacity:0.6; transform:scale(1.3); }
+  }
+
+  /* ==================== SHELL: SIDEBAR + MAIN ==================== */
+  .shell {
+    display:flex; min-height:100vh; position:relative; z-index:2;
+  }
+
+  /* ==================== SIDEBAR ==================== */
+  .side {
+    width: var(--side-w); flex-shrink:0;
+    background: var(--bg-side);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-right: 1px solid var(--border-faint);
+    display:flex; flex-direction:column;
+    position: sticky; top:0; height:100vh;
+    z-index: 10;
+  }
+
+  .side-brand {
+    display:flex; align-items:center; gap:12px;
+    padding: 18px 18px 16px;
+    border-bottom: 1px solid var(--border-faint);
+    text-decoration:none; color: var(--text-primary);
+  }
+  .brand-mark {
+    width:34px; height:34px; border-radius:9px;
+    background: var(--grad-aurora);
+    display:grid; place-items:center;
+    font-family: var(--font-serif); font-weight:900; font-size:16px; color:white;
+    box-shadow: var(--glow-violet); position:relative; flex-shrink:0;
+  }
+  .brand-mark::after {
+    content:''; position:absolute; inset:-2px; border-radius:11px;
+    background: var(--grad-aurora); opacity:0.3; filter: blur(10px); z-index:-1;
+  }
+  .brand-text { display:flex; flex-direction:column; line-height:1.1; }
+  .brand-name { font-family: var(--font-serif); font-weight:600; font-size:15px; letter-spacing:0.02em; }
+  .brand-tag { font-family: var(--font-mono); font-size:10px; color: var(--text-tertiary); letter-spacing:0.1em; margin-top:3px; }
+
+  /* + 新对话 */
+  .new-chat {
+    margin: 14px 12px 6px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--grad-aurora);
+    color: white; font-weight: 600; font-size: 13px;
+    border: none; cursor: pointer;
+    display: flex; align-items: center; justify-content:center; gap: 8px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.10) inset, 0 8px 22px rgba(139,92,246,0.30);
+    transition: transform 150ms, box-shadow 150ms;
+  }
+  .new-chat:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(255,255,255,0.15) inset, 0 12px 28px rgba(139,92,246,0.42); }
+  .new-chat svg { stroke: white; }
+
+  /* 主菜单组 */
+  .side-section {
+    padding: 14px 8px 6px;
+  }
+  .side-section-title {
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--text-tertiary);
+    letter-spacing: 0.14em; text-transform: uppercase;
+    padding: 6px 10px 8px;
+  }
+  .side-nav { display:flex; flex-direction:column; gap:2px; }
+  .side-link {
+    display:flex; align-items:center; gap:11px;
+    padding: 9px 12px;
+    border-radius: 8px;
+    font-size: 13px; color: var(--text-secondary);
+    text-decoration:none; cursor:pointer;
+    border: 1px solid transparent;
+    transition: all 150ms ease;
+    position: relative;
+  }
+  .side-link svg { width:16px; height:16px; flex-shrink:0; stroke: currentColor; }
+  .side-link:hover { background: rgba(127,127,127,0.06); color: var(--text-primary); transform: translateX(2px); }
+  .side-link.active {
+    background: linear-gradient(90deg, rgba(77,214,255,0.10), rgba(139,92,246,0.06));
+    border-color: rgba(139,92,246,0.20);
+    color: var(--cyan);
+  }
+  .side-link.active::before {
+    content:''; position:absolute; left:-1px; top:6px; bottom:6px; width:2px;
+    background: var(--grad-aurora); border-radius: 2px;
+    box-shadow: 0 0 8px rgba(139,92,246,0.6);
+  }
+
+  /* 历史/示例 列表 */
+  .side-list {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 4px 8px 8px;
+  }
+  .side-item {
+    display:block; padding: 8px 10px;
+    border-radius: 7px;
+    font-size: 12.5px; line-height: 1.4;
+    color: var(--text-tertiary);
+    cursor: pointer;
+    transition: all 130ms;
+    text-decoration:none;
+    border: 1px solid transparent;
+    margin-bottom: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .side-item:hover { background: rgba(127,127,127,0.05); color: var(--text-secondary); }
+  .side-item.active {
+    background: rgba(77,214,255,0.06);
+    border-color: rgba(77,214,255,0.18);
+    color: var(--text-primary);
+  }
+  .side-item.sample { color: var(--text-faint); font-size: 11.5px; }
+  .side-item.sample:hover { color: var(--text-secondary); }
+
+  /* 侧栏底部 */
+  .side-foot {
+    padding: 12px;
+    border-top: 1px solid var(--border-faint);
+    display:flex; align-items:center; justify-content:space-between; gap: 8px;
+  }
+  .theme-toggle {
+    flex: 1;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 12px;
+    border-radius: 8px;
+    background: rgba(127,127,127,0.06);
+    border: 1px solid var(--border-faint);
+    cursor: pointer;
+    transition: all 150ms;
+  }
+  .theme-toggle:hover { border-color: var(--border-strong); }
+  .theme-toggle .lbl {
+    font-size: 11.5px; color: var(--text-secondary); font-weight:500;
+  }
+  .theme-toggle .icons {
+    display:flex; align-items:center; gap:4px; color: var(--text-tertiary);
+  }
+  .theme-toggle svg { width:13px; height:13px; }
+  .theme-toggle .ic.active { color: var(--cyan); }
+
+  .ver-tag {
+    font-family: var(--font-mono); font-size: 10px;
+    color: var(--text-faint); letter-spacing: 0.05em;
+    padding: 4px 8px; border-radius: 999px;
+    background: rgba(127,127,127,0.05);
+  }
+
+  /* ==================== MAIN COLUMN ==================== */
+  .main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex; flex-direction: column;
+  }
+
+  /* ==================== TOP BAR (slim now) ==================== */
+  .top {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(6,7,13,0.80);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border-faint);
+    padding: 12px 28px;
+    display: flex; align-items: center; gap: 14px;
+  }
+  html[data-theme="light"] .top { background: rgba(244,246,251,0.80); }
+
+  .top-title {
+    display:flex; flex-direction: column; line-height: 1.1;
+  }
+  .top-title .crumb { font-size: 11px; color: var(--text-tertiary); font-family: var(--font-mono); letter-spacing: 0.05em; }
+  .top-title .name { font-size: 14px; color: var(--text-primary); font-weight: 600; margin-top: 3px; }
+
+  .top-meta { margin-left: auto; display:flex; align-items:center; gap: 12px; }
+
+  .meta-chip {
+    display:inline-flex; align-items:center; gap:8px;
+    padding:6px 12px; border-radius:999px;
+    background: rgba(77,214,255,0.06);
+    border:1px solid rgba(77,214,255,0.15);
+    font-family: var(--font-mono); font-size:11px;
+    color: var(--text-secondary); letter-spacing:0.05em;
+  }
+  .meta-chip .live {
+    width:6px; height:6px; border-radius:50%;
+    background: var(--emerald); box-shadow: 0 0 8px var(--emerald);
+    animation: pulse 1.5s infinite;
+  }
+
+  .user-switcher {
+    display:flex; align-items:center; gap:10px;
+    padding:5px 12px 5px 5px; border-radius:999px;
+    background: rgba(127,127,127,0.05);
+    border: 1px solid var(--border-base);
+    cursor:pointer; transition: all 200ms;
+  }
+  .user-switcher:hover { background: rgba(139,92,246,0.08); border-color: rgba(139,92,246,0.3); }
+  .user-avatar {
+    width:24px; height:24px; border-radius:50%;
+    background: var(--grad-aurora); color:white;
+    display:grid; place-items:center; font-size:10px; font-weight:700;
+  }
+  .user-name { font-size:12.5px; color: var(--text-primary); font-weight:500; }
+  .user-role {
+    font-family: var(--font-mono); font-size:10px;
+    color: var(--violet); letter-spacing:0.05em;
+    padding:2px 6px; border-radius:4px;
+    background: rgba(139,92,246,0.12);
+  }
+
+  /* ==================== CONTENT ==================== */
+  .content {
+    flex: 1 1 auto;
+    overflow-y: auto;
+    padding: 28px 36px 0;
+    max-width: 1100px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .annot {
+    margin: 22px 0 12px;
+    display:inline-flex; align-items:center; gap:10px;
+    padding:6px 14px; border-radius:999px;
+    background: rgba(251,191,36,0.08); border:1px solid rgba(251,191,36,0.22);
+    color: var(--amber); font-family: var(--font-mono);
+    font-size:11px; letter-spacing:0.1em; text-transform:uppercase;
+  }
+  .annot:first-child { margin-top: 6px; }
+  .annot .dot {
+    width:6px; height:6px; border-radius:50%;
+    background: var(--amber); box-shadow: 0 0 6px var(--amber);
+  }
+
+  /* ==================== USER BUBBLE ==================== */
+  .user-msg { display:flex; justify-content:flex-end; margin: 18px 0; }
+  .user-bubble {
+    max-width: 80%; padding: 14px 20px;
+    border-radius: 18px 18px 4px 18px;
+    background: linear-gradient(135deg, rgba(77,214,255,0.14), rgba(139,92,246,0.14));
+    border: 1px solid rgba(139,92,246,0.25);
+    color: var(--text-primary);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    font-size: 14.5px; line-height:1.6;
+  }
+  html[data-theme="light"] .user-bubble {
+    background: linear-gradient(135deg, rgba(77,214,255,0.10), rgba(139,92,246,0.10));
+  }
+
+  /* ==================== AGENT REPLY CARD ==================== */
+  .agent-msg { display:flex; gap:14px; margin: 14px 0 28px; }
+  .agent-icon {
+    width:38px; height:38px; flex-shrink:0;
+    border-radius:10px; background: var(--grad-aurora);
+    display:grid; place-items:center; color:white; font-weight:700;
+    box-shadow: var(--glow-violet); margin-top:2px; position:relative;
+  }
+  .agent-icon::after {
+    content:''; position:absolute; inset:-2px; border-radius:12px;
+    background: var(--grad-aurora); opacity:0.25; filter: blur(10px); z-index:-1;
+  }
+  .agent-icon.clarify { background: linear-gradient(135deg, var(--amber), #f97316); box-shadow: 0 0 20px rgba(251,191,36,0.4); }
+  .agent-body { flex:1; min-width:0; }
+
+  .agent-card {
+    background: var(--bg-glass);
+    border: 1px solid var(--border-base);
+    border-radius: var(--radius-lg);
+    backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    overflow:hidden;
+  }
+  html[data-theme="light"] .agent-card {
+    background: var(--bg-card);
+    box-shadow: 0 4px 16px rgba(11,13,23,0.05);
+  }
+
+  /* ==================== TABS ==================== */
+  .tabs {
+    display:flex; align-items:center;
+    border-bottom: 1px solid var(--border-base);
+    padding: 0 18px; gap: 4px;
+    background: rgba(127,127,127,0.025);
+  }
+  .tab {
+    padding: 12px 18px;
+    font-size: 13px; font-weight: 500;
+    color: var(--text-tertiary);
+    cursor: pointer; transition: color 200ms;
+    border:none; background:transparent; outline:none;
+    position:relative;
+    display:inline-flex; align-items:center; gap:8px;
+    font-family: var(--font-sans);
+  }
+  .tab:hover { color: var(--text-secondary); }
+  .tab.active { color: var(--text-primary); }
+  .tab.active::after {
+    content:''; position:absolute; left:14px; right:14px; bottom:-1px;
+    height:2px; background: var(--grad-aurora);
+    box-shadow: 0 0 8px rgba(139,92,246,0.5);
+  }
+  .tab .badge {
+    font-family: var(--font-mono); font-size:10px;
+    padding: 1px 6px; border-radius: 999px;
+    background: rgba(127,127,127,0.08); color: var(--text-tertiary);
+  }
+  .tab.active .badge { background: rgba(139,92,246,0.15); color: var(--violet); }
+  .tab-meta {
+    margin-left:auto; padding-right:6px;
+    font-family: var(--font-mono); font-size:11px;
+    color: var(--text-tertiary); letter-spacing: 0.05em;
+  }
+  .tab-meta b { color: var(--cyan); font-weight:500; }
+
+  .tab-pane { display:none; padding: 22px 24px; }
+  .tab-pane.active { display:block; }
+
+  /* ==================== ANSWER ==================== */
+  .answer-text { font-size: 14.5px; line-height:1.7; color: var(--text-primary); margin-bottom:16px; }
+  .answer-text b { color: var(--cyan); font-weight:600; }
+  .answer-text .em { background: var(--grad-aurora); -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent; font-weight:600; }
+
+  .result-table {
+    width:100%; border-collapse:separate; border-spacing:0;
+    font-size: 13.5px;
+    border: 1px solid var(--border-base); border-radius: var(--radius);
+    overflow:hidden;
+  }
+  .result-table thead {
+    background: rgba(127,127,127,0.04);
+  }
+  .result-table th {
+    padding: 11px 16px; text-align:left;
+    font-weight:500; font-size:11.5px;
+    color: var(--text-tertiary); letter-spacing:0.05em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border-base);
+  }
+  .result-table td {
+    padding: 12px 16px;
+    color: var(--text-primary);
+    border-bottom: 1px solid var(--border-faint);
+  }
+  .result-table tr:last-child td { border-bottom:none; }
+  .result-table tr:hover td { background: rgba(127,127,127,0.03); }
+  .result-table .mono { font-family: var(--font-mono); color: var(--cyan); }
+  .result-table .sub { color: var(--text-tertiary); font-size:12px; }
+  .mask-cell { font-family: var(--font-mono); color: var(--text-faint); letter-spacing: 0.2em; }
+  .pill { display:inline-flex; align-items:center; gap:5px; padding:2px 8px; border-radius:999px; font-size:10.5px; font-family: var(--font-mono); letter-spacing:0.05em; }
+  .pill.allow { background: rgba(52,211,153,0.10); color: var(--emerald); border:1px solid rgba(52,211,153,0.25); }
+  .pill.deny  { background: rgba(251,113,133,0.10); color: var(--rose); border:1px solid rgba(251,113,133,0.25); }
+
+  /* ==================== PATH VIZ ==================== */
+  .path-viz {
+    margin-top: 14px;
+    padding: 18px;
+    border:1px solid var(--border-base); border-radius: var(--radius);
+    background: rgba(127,127,127,0.02);
+    overflow-x: auto;
+  }
+  .path-row { display:flex; align-items:center; gap:8px; min-width:max-content; }
+  .path-node {
+    padding: 10px 14px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(139,92,246,0.10), rgba(77,214,255,0.06));
+    border: 1px solid rgba(139,92,246,0.25);
+    min-width: 130px;
+  }
+  .path-node .pname { font-size:13px; color: var(--text-primary); font-weight:500; }
+  .path-node .pid { font-family: var(--font-mono); font-size:10px; color: var(--text-tertiary); margin-top:2px; }
+  .path-node.terminal {
+    border:1px solid var(--emerald);
+    background: linear-gradient(135deg, rgba(52,211,153,0.10), rgba(77,214,255,0.06));
+    box-shadow: var(--glow-emerald);
+  }
+  .path-node.terminal .pname { color: var(--emerald); font-weight:600; }
+  .path-edge {
+    text-align:center; min-width:80px;
+    color: var(--text-tertiary); font-family: var(--font-mono); font-size:11px;
+  }
+  .path-edge .ratio { color: var(--cyan); font-weight:500; }
+  .path-edge .arrow { font-size:18px; line-height:1; margin-top:4px; color: var(--violet); }
+
+  /* ==================== CHAIN OF THOUGHT ==================== */
+  .chain-header {
+    display:flex; align-items:center; justify-content:space-between;
+    padding: 12px 16px;
+    background: rgba(127,127,127,0.025);
+    border:1px solid var(--border-base); border-radius: var(--radius);
+    margin-bottom: 18px;
+  }
+  .chain-header .lbl { font-family: var(--font-mono); font-size:11px; color: var(--text-tertiary); letter-spacing:0.1em; text-transform:uppercase; }
+  .chain-header .stats { display:flex; gap:18px; }
+  .chain-header .stat-num { color: var(--text-primary); font-family: var(--font-mono); font-weight:600; }
+  .chain-header .stat-label { color: var(--text-tertiary); font-family: var(--font-mono); font-size:11px; margin-left:6px; }
+
+  .chain-timeline { position:relative; }
+  .chain-timeline::before {
+    content:''; position:absolute; left:18px; top:8px; bottom:8px; width:2px;
+    background: linear-gradient(180deg, rgba(139,92,246,0.3), rgba(77,214,255,0.15) 50%, rgba(52,211,153,0.2) 100%);
+  }
+
+  .chain-step { position:relative; padding-left: 56px; margin-bottom: 14px; }
+  .chain-step:last-child { margin-bottom:0; }
+  .chain-bullet {
+    position:absolute; left:0; top:0;
+    width: 38px; height:38px; border-radius:50%;
+    background: var(--bg-elev);
+    border:2px solid var(--border-strong);
+    display:grid; place-items:center; font-size:14px;
+    z-index:1;
+  }
+  .chain-bullet.cyan    { border-color: var(--cyan);    background: radial-gradient(circle, rgba(77,214,255,0.18), var(--bg-elev) 80%); box-shadow: 0 0 12px rgba(77,214,255,0.3); color: var(--cyan); }
+  .chain-bullet.violet  { border-color: var(--violet);  background: radial-gradient(circle, rgba(139,92,246,0.18), var(--bg-elev) 80%); box-shadow: 0 0 12px rgba(139,92,246,0.3); color: var(--violet); }
+  .chain-bullet.rose    { border-color: var(--rose);    background: radial-gradient(circle, rgba(251,113,133,0.18), var(--bg-elev) 80%); box-shadow: 0 0 12px rgba(251,113,133,0.3); color: var(--rose); }
+  .chain-bullet.magenta { border-color: var(--magenta); background: radial-gradient(circle, rgba(232,121,249,0.18), var(--bg-elev) 80%); box-shadow: 0 0 12px rgba(232,121,249,0.3); color: var(--magenta); }
+  .chain-bullet.emerald { border-color: var(--emerald); background: radial-gradient(circle, rgba(52,211,153,0.18), var(--bg-elev) 80%); box-shadow: 0 0 12px rgba(52,211,153,0.3); color: var(--emerald); }
+  .chain-bullet.amber   { border-color: var(--amber);   background: radial-gradient(circle, rgba(251,191,36,0.18), var(--bg-elev) 80%); box-shadow: 0 0 12px rgba(251,191,36,0.3); color: var(--amber); }
+
+  .chain-card {
+    background: var(--bg-card);
+    border:1px solid var(--border-base);
+    border-radius: var(--radius);
+    padding: 12px 16px;
+    transition: border-color 200ms;
+  }
+  .chain-card:hover { border-color: var(--border-strong); }
+  .chain-card-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
+  .chain-step-no { font-family: var(--font-mono); font-size:10px; color: var(--text-faint); letter-spacing:0.1em; }
+  .chain-step-title { font-family: var(--font-display); font-weight:600; font-size: 14px; color: var(--text-primary); }
+  .chain-step-tag { font-family: var(--font-mono); font-size:10px; padding:2px 8px; border-radius:4px; letter-spacing:0.05em; }
+  .chain-step-tag.intent { background: rgba(77,214,255,0.10); color: var(--cyan); }
+  .chain-step-tag.align  { background: rgba(139,92,246,0.10); color: var(--violet); }
+  .chain-step-tag.obac   { background: rgba(251,113,133,0.10); color: var(--rose); }
+  .chain-step-tag.view   { background: rgba(232,121,249,0.10); color: var(--magenta); }
+  .chain-step-tag.gen    { background: rgba(52,211,153,0.10); color: var(--emerald); }
+  .chain-step-tag.rewrite{ background: rgba(251,191,36,0.10); color: var(--amber); }
+  .chain-step-time { margin-left:auto; font-family: var(--font-mono); font-size:11px; color: var(--text-tertiary); }
+  .chain-step-time b { color: var(--cyan); font-weight:500; }
+  .chain-step-summary { margin-top:6px; font-size:13px; color: var(--text-secondary); line-height:1.55; }
+  .chain-detail { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--border-faint); font-size: 12.5px; }
+  .kv-row { display:grid; grid-template-columns: 130px 1fr; gap:12px; padding: 4px 0; }
+  .kv-row .k { color: var(--text-tertiary); font-family: var(--font-mono); font-size:11px; letter-spacing:0.04em; }
+  .kv-row .v { color: var(--text-primary); font-family: var(--font-mono); font-size:12px; word-break:break-all; }
+  .kv-row .v.iri { color: var(--violet); }
+  .kv-row .v.ok { color: var(--emerald); }
+  .kv-row .v.warn { color: var(--rose); }
+  .kv-row .v.muted { color: var(--text-tertiary); }
+  .kv-row .v ul { padding-left:14px; margin:2px 0; }
+  .kv-row .v li { margin: 2px 0; }
+
+  .code-block {
+    margin-top: 10px;
+    background: var(--bg-code);
+    border:1px solid rgba(77,214,255,0.10);
+    border-radius: 8px;
+    padding: 12px 14px;
+    font-family: var(--font-mono); font-size: 11.5px;
+    line-height: 1.6;
+    overflow-x: auto;
+    color: #F0F3FA;
+  }
+  .code-block .kw { color: var(--violet); font-weight:500; }
+  .code-block .str { color: var(--emerald); }
+  .code-block .var { color: var(--cyan); }
+  .code-block .com { color: var(--text-faint); font-style:italic; }
+  .code-block .iri { color: var(--magenta); }
+  .code-lang {
+    font-family: var(--font-mono); font-size:10px;
+    color: var(--text-tertiary); letter-spacing:0.1em;
+    margin-bottom:4px; text-transform:uppercase;
+  }
+
+  /* ==================== CLARIFY ==================== */
+  .clarify-card {
+    background: linear-gradient(135deg, rgba(251,191,36,0.06), rgba(232,121,249,0.04));
+    border:1px solid rgba(251,191,36,0.30);
+    border-radius: var(--radius-lg);
+    padding: 20px 22px;
+    backdrop-filter: blur(10px);
+  }
+  .clarify-head {
+    display:flex; align-items:center; gap:10px;
+    color: var(--amber); font-family: var(--font-mono);
+    font-size:11px; letter-spacing:0.1em; text-transform:uppercase;
+    margin-bottom:8px;
+  }
+  .clarify-head .dot {
+    width:6px; height:6px; border-radius:50%;
+    background: var(--amber); box-shadow: 0 0 8px var(--amber);
+    animation: pulse 1.5s infinite;
+  }
+  .clarify-q { font-size:14.5px; color: var(--text-primary); margin-bottom: 14px; line-height:1.6; }
+  .clarify-options { display:flex; flex-direction:column; gap:8px; }
+  .clarify-opt {
+    padding: 11px 16px; border-radius: 10px;
+    background: rgba(127,127,127,0.04);
+    border:1px solid var(--border-base);
+    color: var(--text-primary); font-size:13.5px; cursor:pointer;
+    transition: all 200ms; text-align:left;
+  }
+  .clarify-opt:hover {
+    background: rgba(251,191,36,0.06); border-color: rgba(251,191,36,0.4);
+    transform: translateX(2px);
+  }
+  .clarify-opt b { color: var(--amber); font-weight:600; }
+  .clarify-opt.muted { color: var(--text-tertiary); font-style: italic; }
+
+  .obac-banner {
+    display:flex; align-items:center; gap:10px;
+    padding: 10px 16px; margin: 8px 0;
+    background: rgba(77,214,255,0.05);
+    border:1px solid rgba(77,214,255,0.20);
+    border-radius: 10px;
+    font-size: 12.5px; color: var(--text-secondary);
+  }
+  .obac-banner b { color: var(--cyan); font-family: var(--font-mono); }
+  .obac-banner .ic { color: var(--cyan); }
+
+  /* ==================== INPUT ==================== */
+  .input-wrap {
+    position: sticky; bottom: 0; z-index: 40;
+    background: linear-gradient(180deg, transparent, var(--bg-void) 30%, var(--bg-void));
+    backdrop-filter: blur(20px);
+    padding: 22px 0 26px;
+    margin-top: 24px;
+  }
+  .input-suggests { display:flex; flex-wrap:wrap; gap:8px; margin-bottom: 12px; }
+  .suggest-chip {
+    padding: 5px 12px;
+    background: rgba(127,127,127,0.04);
+    border: 1px solid var(--border-faint);
+    border-radius: 999px;
+    color: var(--text-secondary);
+    font-size: 12px; cursor:pointer;
+    transition: all 150ms;
+  }
+  .suggest-chip:hover { background: rgba(139,92,246,0.10); border-color: rgba(139,92,246,0.3); color: var(--text-primary); }
+
+  .input-box {
+    background: var(--bg-glass);
+    backdrop-filter: blur(20px);
+    border: 1px solid var(--border-base);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+    display:flex; align-items:center; gap:14px;
+    transition: all 250ms; position:relative; overflow:hidden;
+  }
+  html[data-theme="light"] .input-box { background: var(--bg-card); box-shadow: 0 4px 16px rgba(11,13,23,0.04); }
+  .input-box:focus-within {
+    border-color: rgba(139,92,246,0.5);
+    box-shadow: 0 0 0 4px rgba(139,92,246,0.08), 0 18px 36px rgba(0,0,0,0.4);
+  }
+  .input-icon {
+    width:34px; height:34px; flex-shrink:0;
+    border-radius:9px; background: var(--grad-aurora);
+    display:grid; place-items:center; color:white; font-weight:700; font-size:15px;
+    box-shadow: var(--glow-violet);
+  }
+  .input-text {
+    flex:1; background:transparent; border:none; outline:none;
+    color: var(--text-primary); font-family: var(--font-sans); font-size:14.5px; line-height:1.5;
+    resize:none; height: 24px; padding:0;
+  }
+  .input-text::placeholder { color: var(--text-tertiary); }
+  .input-submit {
+    background: var(--grad-aurora); border:none; color:white;
+    padding: 10px 18px; border-radius:10px;
+    font-weight:600; font-size:13px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; flex-shrink:0;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.1) inset, 0 4px 16px rgba(139,92,246,0.4);
+    transition: transform 150ms;
+  }
+  .input-submit:hover { transform: scale(1.04); }
+
+  .input-foot {
+    margin-top: 10px;
+    display:flex; align-items:center; justify-content:space-between;
+    font-family: var(--font-mono); font-size: 10.5px; color: var(--text-faint);
+    letter-spacing: 0.05em;
+  }
+  .input-foot b { color: var(--text-tertiary); font-weight:500; }
+
+  /* ==================== DESIGN NOTE ==================== */
+  .design-note {
+    background: linear-gradient(135deg, rgba(77,214,255,0.04), rgba(139,92,246,0.03));
+    border-top: 1px solid rgba(77,214,255,0.15);
+    border-bottom: 1px solid rgba(77,214,255,0.15);
+    padding: 16px 32px;
+  }
+  .design-note h4 {
+    font-family: var(--font-display); font-size:13px; font-weight:600;
+    color: var(--cyan); margin-bottom:8px; letter-spacing:0.05em;
+  }
+  .design-note ul { padding-left:18px; color: var(--text-secondary); font-size:12.5px; line-height:1.7; }
+  .design-note li { margin: 3px 0; }
+  .design-note li b { color: var(--text-primary); font-weight:600; }
+  .design-note code {
+    background: rgba(77,214,255,0.08);
+    color: var(--cyan); font-family: var(--font-mono); font-size:11.5px;
+    padding: 1px 6px; border-radius: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient"></div>
+<div class="particles">
+  <span class="particle" style="left:8%; animation-duration:22s; animation-delay:0s;"></span>
+  <span class="particle violet" style="left:18%; animation-duration:28s; animation-delay:3s;"></span>
+  <span class="particle" style="left:32%; animation-duration:25s; animation-delay:7s;"></span>
+  <span class="particle magenta" style="left:48%; animation-duration:32s; animation-delay:1s;"></span>
+  <span class="particle" style="left:62%; animation-duration:26s; animation-delay:5s;"></span>
+  <span class="particle violet" style="left:74%; animation-duration:30s; animation-delay:9s;"></span>
+  <span class="particle" style="left:88%; animation-duration:24s; animation-delay:2s;"></span>
+  <span class="particle magenta" style="left:94%; animation-duration:35s; animation-delay:6s;"></span>
+</div>
+
+<div class="shell">
+
+  <!-- ============================================================
+       LEFT SIDEBAR
+  ============================================================ -->
+  <aside class="side">
+    <a href="#" class="side-brand">
+      <div class="brand-mark">A</div>
+      <div class="brand-text">
+        <div class="brand-name">AlitaSense</div>
+        <div class="brand-tag">SEMANTIC · ASK · DATA</div>
+      </div>
+    </a>
+
+    <button class="new-chat">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      <span>新对话</span>
+    </button>
+
+    <!-- 主菜单 -->
+    <div class="side-section">
+      <div class="side-section-title">主菜单</div>
+      <nav class="side-nav">
+        <a href="#" class="side-link active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><circle cx="12" cy="10" r="0.5" fill="currentColor"/><circle cx="8" cy="10" r="0.5" fill="currentColor"/><circle cx="16" cy="10" r="0.5" fill="currentColor"/></svg>
+          <span>问数</span>
+        </a>
+        <a href="#" class="side-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><line x1="6.5" y1="6.5" x2="10" y2="10"/><line x1="17.5" y1="6.5" x2="14" y2="10"/><line x1="6.5" y1="17.5" x2="10" y2="14"/><line x1="17.5" y1="17.5" x2="14" y2="14"/></svg>
+          <span>本体</span>
+        </a>
+        <a href="#" class="side-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>权限</span>
+        </a>
+        <a href="#" class="side-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+          <span>数据源</span>
+        </a>
+        <a href="#" class="side-link">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>设置</span>
+        </a>
+      </nav>
+    </div>
+
+    <div class="side-section" style="padding-top:6px; padding-bottom:0;">
+      <div class="side-section-title">最近会话</div>
+    </div>
+    <div class="side-list">
+      <a href="#" class="side-item active">蓝象基础信息查询</a>
+      <a href="#" class="side-item">阿里巴巴股权穿透</a>
+      <a href="#" class="side-item">华为高管核查</a>
+      <a href="#" class="side-item">字节跳动招投标记录</a>
+      <a href="#" class="side-item">比亚迪 top3 股东</a>
+      <a href="#" class="side-item">蓝象 vs 阿里 共同股东</a>
+
+      <div class="side-section-title" style="padding-left:2px; margin-top:14px;">示例题</div>
+      <a href="#" class="side-item sample">注册资本超 1 亿的科技公司有哪些？</a>
+      <a href="#" class="side-item sample">蓝象的最终控股母公司是谁？</a>
+      <a href="#" class="side-item sample">蓝象与阿里之间的最短股权路径？</a>
+      <a href="#" class="side-item sample">检测对外投资中的循环持股</a>
+    </div>
+
+    <!-- 底部主题切换 + 版本号 -->
+    <div class="side-foot">
+      <button class="theme-toggle" id="themeToggle" title="切换主题">
+        <span class="lbl" id="themeLabel">暗黑模式</span>
+        <span class="icons">
+          <svg class="ic active" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="iconMoon"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" id="iconSun"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+        </span>
+      </button>
+      <span class="ver-tag">v1.0</span>
+    </div>
+  </aside>
+
+  <!-- ============================================================
+       MAIN COLUMN
+  ============================================================ -->
+  <main class="main">
+
+    <!-- 顶栏（精简，只保留面包屑+meta+用户切换） -->
+    <header class="top">
+      <div class="top-title">
+        <div class="crumb">问数 · 当前会话</div>
+        <div class="name">蓝象基础信息查询</div>
+      </div>
+      <div class="top-meta">
+        <div class="meta-chip">
+          <span class="live"></span>
+          <span>ONTOP · 在线</span>
+        </div>
+        <div class="meta-chip">
+          <span style="color: var(--magenta);">●</span>
+          <span>GPT 5.4</span>
+        </div>
+        <div class="user-switcher">
+          <div class="user-avatar">管</div>
+          <div class="user-name">user_admin</div>
+          <div class="user-role">SystemAdmin</div>
+          <span style="color: var(--text-tertiary); font-size:11px;">▾</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- 顶部说明（精简） -->
+      <section class="design-note" style="margin: 0 -36px 4px; border-radius:0; border-left:none; border-right:none;">
+        <h4>📐 AlitaSense UI Mockup v3 · 左侧主菜单 + 暗/亮双主题</h4>
+        <ul>
+          <li><b>左侧栏</b>：<code>+ 新对话</code> CTA → 主菜单（问数/本体/权限/数据源/设置 含图标）→ 最近会话 + 示例题 → 底部 <b>暗/亮主题切换</b> + 版本号</li>
+          <li><b>顶栏</b>简化：当前会话标题 + Ontop 状态 + LLM 标签 + 用户切换器</li>
+          <li><b>暗/亮双模式</b>：CSS Token 通过 <code>html[data-theme]</code> 整体切换；粒子层、glow shadow 在亮模式下淡化</li>
+          <li><b>思维链 / Tab / 路径可视化 / OBAC 拒绝</b>等核心组件保持 v2 设计不变</li>
+        </ul>
+      </section>
+
+      <!-- ================================================ 状态① ================================================ -->
+      <div class="annot"><span class="dot"></span>状态① · 基础属性查询 · 答案 Tab 默认</div>
+
+      <div class="user-msg">
+        <div class="user-bubble">蓝象的注册资本、实收资金分别是多少？货币代码是什么？</div>
+      </div>
+
+      <div class="agent-msg">
+        <div class="agent-icon">A</div>
+        <div class="agent-body">
+          <div class="agent-card" data-tabs>
+            <div class="tabs">
+              <button class="tab active" data-tab="ans-1">答案</button>
+              <button class="tab" data-tab="chain-1">思维链 <span class="badge">8 步</span></button>
+              <div class="tab-meta">耗时 <b>482ms</b> · 1 LLM 调用 · A 级</div>
+            </div>
+
+            <div class="tab-pane active" data-pane="ans-1">
+              <div class="answer-text">
+                根据本体查询，<b>蓝象</b>的注册资本与实收资金信息如下。结果已通过 OBAC 校验（当前角色 <b>SystemAdmin</b> 拥有完整 scope）。
+              </div>
+              <table class="result-table">
+                <thead><tr><th>字段</th><th>值</th><th>单位 / 备注</th></tr></thead>
+                <tbody>
+                  <tr><td>注册资本 <span class="sub">registered_capital</span></td><td class="mono">5,000,000.00</td><td class="sub">万元 · CNY</td></tr>
+                  <tr><td>实收资金 <span class="sub">paid_in_capital</span></td><td class="mono">3,800,000.00</td><td class="sub">万元 · CNY</td></tr>
+                  <tr><td>货币代码 <span class="sub">currency_code</span></td><td class="mono">CNY</td><td class="sub">人民币</td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="tab-pane" data-pane="chain-1">
+              <div class="chain-header">
+                <span class="lbl">CHAIN OF THOUGHT</span>
+                <div class="stats">
+                  <span><span class="stat-num">8</span><span class="stat-label">steps</span></span>
+                  <span><span class="stat-num">482ms</span><span class="stat-label">total</span></span>
+                  <span><span class="stat-num">1,847 / 142</span><span class="stat-label">tok in/out</span></span>
+                </div>
+              </div>
+              <div class="chain-timeline">
+                <div class="chain-step">
+                  <div class="chain-bullet cyan">①</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 01</span>
+                      <span class="chain-step-tag intent">INTENT</span>
+                      <span class="chain-step-title">意图识别</span>
+                      <span class="chain-step-time"><b>12ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">解析问题，提取实体提及与目标属性集合</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">type</span><span class="v ok">attribute_query</span></div>
+                      <div class="kv-row"><span class="k">entity_mention</span><span class="v">"蓝象"</span></div>
+                      <div class="kv-row"><span class="k">target_attrs</span><span class="v">[ 注册资本, 实收资金, 货币代码 ]</span></div>
+                      <div class="kv-row"><span class="k">confidence</span><span class="v ok">0.94</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet violet">②</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 02</span>
+                      <span class="chain-step-tag align">ALIGN</span>
+                      <span class="chain-step-title">本体术语对齐</span>
+                      <span class="chain-step-time"><b>8ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">将自然语言术语映射到本体 IRI</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">"蓝象"</span><span class="v iri">lx:Enterprise/91330000XXXXXXXXXX</span></div>
+                      <div class="kv-row"><span class="k">"注册资本"</span><span class="v iri">lx:registeredCapital</span></div>
+                      <div class="kv-row"><span class="k">"实收资金"</span><span class="v iri">lx:paidInCapital</span></div>
+                      <div class="kv-row"><span class="k">"货币代码"</span><span class="v iri">lx:currencyCode</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet rose">③</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 03</span>
+                      <span class="chain-step-tag obac">OBAC</span>
+                      <span class="chain-step-title">权限注入</span>
+                      <span class="chain-step-time"><b>5ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">L4-canView 通过 · SystemAdmin 拥有完整 scope</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">delegator</span><span class="v">user_admin · SystemAdmin</span></div>
+                      <div class="kv-row"><span class="k">rule</span><span class="v muted">obac_predicate_functions_builtin_v3.yaml#L4-canView (line 152)</span></div>
+                      <div class="kv-row"><span class="k">scope check</span><span class="v ok">✓ all 3 attrs within scope</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">④</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 04</span>
+                      <span class="chain-step-tag gen">GENERATE</span>
+                      <span class="chain-step-title">SPARQL 生成</span>
+                      <span class="chain-step-time"><b>1.21s</b> · GPT 5.4</span>
+                    </div>
+                    <div class="chain-step-summary">Few-shot 引导 LLM 生成 SPARQL，OBAC FILTER 自动嵌入</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">few-shot</span><span class="v">3 / 8 (basic-attr-query)</span></div>
+                      <div class="kv-row"><span class="k">tokens</span><span class="v">1,847 in · 142 out</span></div>
+                      <div class="code-lang">SPARQL · GENERATED</div>
+<pre class="code-block"><span class="kw">PREFIX</span> lx: <span class="iri">&lt;http://lanxiang.com/ore/ontology#&gt;</span>
+
+<span class="kw">SELECT</span> <span class="var">?cap</span> <span class="var">?paid</span> <span class="var">?ccy</span> <span class="kw">WHERE</span> {
+  <span class="var">?e</span> <span class="kw">a</span> lx:Enterprise ;
+     lx:hasName <span class="str">"蓝象"</span> ;
+     lx:registeredCapital <span class="var">?cap</span> ;
+     lx:paidInCapital <span class="var">?paid</span> ;
+     lx:currencyCode <span class="var">?ccy</span> .
+  <span class="com"># OBAC injected</span>
+  <span class="iri">&lt;urn:agent:current&gt;</span> lx:canView <span class="var">?e</span> .
+}</pre>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">⑤</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 05</span>
+                      <span class="chain-step-tag gen">VALIDATE</span>
+                      <span class="chain-step-title">SPARQL 校验</span>
+                      <span class="chain-step-time"><b>3ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">语法解析 + 词表合法性双校验</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">syntax</span><span class="v ok">✓ pass · Apache Jena ARQ</span></div>
+                      <div class="kv-row"><span class="k">vocabulary</span><span class="v ok">✓ 5/5 IRIs 命中 TBox</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet amber">⑥</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 06</span>
+                      <span class="chain-step-tag rewrite">REWRITE</span>
+                      <span class="chain-step-title">Ontop 改写</span>
+                      <span class="chain-step-time"><b>45ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">SPARQL → SQL；R2RML 映射展开 + OBAC 视图 JOIN</div>
+                    <div class="chain-detail">
+                      <div class="code-lang">SQL · GENERATED</div>
+<pre class="code-block"><span class="kw">SELECT</span> e.registered_capital, e.paid_in_capital, e.currency_code
+<span class="kw">FROM</span> t_enterprise_basic e
+<span class="kw">WHERE</span> e.name = <span class="str">'蓝象'</span>
+  <span class="kw">AND EXISTS</span> (
+    <span class="kw">SELECT</span> 1 <span class="kw">FROM</span> v_can_view v
+    <span class="kw">WHERE</span> v.agent_id = $current_agent
+      <span class="kw">AND</span> v.entity_id = e.id
+  );</pre>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">⑦</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 07</span>
+                      <span class="chain-step-tag gen">EXEC</span>
+                      <span class="chain-step-title">PostgreSQL 执行</span>
+                      <span class="chain-step-time"><b>412ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">SQL 在 PG 15.3 执行，命中索引</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">rows</span><span class="v ok">1</span></div>
+                      <div class="kv-row"><span class="k">plan</span><span class="v muted">Index Scan → Hash Join</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet cyan">⑧</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 08</span>
+                      <span class="chain-step-tag intent">BIND</span>
+                      <span class="chain-step-title">结果绑定</span>
+                      <span class="chain-step-time"><b>1ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">SQL 行回绑到 SPARQL 变量并组装答案</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">?cap</span><span class="v">5000000.00</span></div>
+                      <div class="kv-row"><span class="k">?paid</span><span class="v">3800000.00</span></div>
+                      <div class="kv-row"><span class="k">?ccy</span><span class="v">"CNY"</span></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================ 状态② 多跳穿透 ================================================ -->
+      <div class="annot"><span class="dot"></span>状态② · 股权多跳穿透 (Q025) · 思维链 Tab 默认</div>
+
+      <div class="user-msg">
+        <div class="user-bubble">蓝象向上穿透到顶层的最终控股母公司是谁？(沿最大持股链向上)</div>
+      </div>
+
+      <div class="agent-msg">
+        <div class="agent-icon">A</div>
+        <div class="agent-body">
+          <div class="agent-card" data-tabs>
+            <div class="tabs">
+              <button class="tab" data-tab="ans-2">答案</button>
+              <button class="tab active" data-tab="chain-2">思维链 <span class="badge">9 步</span></button>
+              <div class="tab-meta">耗时 <b>1.3s</b> · 含 <b>v_shareholder_path_up</b> 视图</div>
+            </div>
+
+            <div class="tab-pane" data-pane="ans-2">
+              <div class="answer-text">
+                沿<b>最大持股链</b>向上穿透 <span class="em">3 跳</span>，蓝象的最终控股母公司是 <b>XX 控股集团有限公司</b>。
+              </div>
+              <div class="path-viz">
+                <div class="path-row">
+                  <div class="path-node"><div class="pname">蓝象</div><div class="pid">9133...XX</div></div>
+                  <div class="path-edge"><div>持股 <span class="ratio">67%</span></div><div class="arrow">→</div></div>
+                  <div class="path-node"><div class="pname">蓝象母公司</div><div class="pid">9133...YY</div></div>
+                  <div class="path-edge"><div>持股 <span class="ratio">51%</span></div><div class="arrow">→</div></div>
+                  <div class="path-node"><div class="pname">蓝象集团</div><div class="pid">9133...ZZ</div></div>
+                  <div class="path-edge"><div>持股 <span class="ratio">80%</span></div><div class="arrow">→</div></div>
+                  <div class="path-node terminal"><div class="pname">⭐ XX 控股集团</div><div class="pid">最终母公司</div></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="tab-pane active" data-pane="chain-2">
+              <div class="chain-header">
+                <span class="lbl">CHAIN OF THOUGHT</span>
+                <div class="stats">
+                  <span><span class="stat-num">9</span><span class="stat-label">steps</span></span>
+                  <span><span class="stat-num">1.3s</span><span class="stat-label">total</span></span>
+                  <span><span class="stat-num">3</span><span class="stat-label">hops</span></span>
+                </div>
+              </div>
+              <div class="chain-timeline">
+                <div class="chain-step">
+                  <div class="chain-bullet cyan">①</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 01</span><span class="chain-step-tag intent">INTENT</span>
+                      <span class="chain-step-title">意图识别 · 多跳穿透</span>
+                      <span class="chain-step-time"><b>14ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">检测「向上穿透」「最终母公司」「最大持股链」— 触发派生属性路径</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">type</span><span class="v ok">multi_hop_traversal</span></div>
+                      <div class="kv-row"><span class="k">aggregation</span><span class="v">max(share_ratio) along path</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet magenta">②</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 02</span><span class="chain-step-tag view">DERIVED</span>
+                      <span class="chain-step-title">派生属性识别</span>
+                      <span class="chain-step-time"><b>3ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">本体仅含 1-跳 hasShareholder；多跳意图映射到派生属性 + 后端递归视图</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">virtual prop</span><span class="v iri">lx:hasUltimateBeneficiary</span></div>
+                      <div class="kv-row"><span class="k">backed by</span><span class="v">v_shareholder_path_up · WITH RECURSIVE</span></div>
+                      <div class="kv-row"><span class="k">depth limit</span><span class="v">10</span></div>
+                      <div class="kv-row"><span class="k">cycle guard</span><span class="v ok">✓ enabled</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet violet">③</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 03</span><span class="chain-step-tag align">ALIGN</span>
+                      <span class="chain-step-title">本体术语对齐</span>
+                      <span class="chain-step-time"><b>6ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">"蓝象" 解析到企业 IRI</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet rose">④</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 04</span><span class="chain-step-tag obac">OBAC</span>
+                      <span class="chain-step-title">权限注入</span>
+                      <span class="chain-step-time"><b>4ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">每跳节点独立校验 · admin role 全通过</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">⑤</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 05</span><span class="chain-step-tag gen">GENERATE</span>
+                      <span class="chain-step-title">SPARQL 生成</span>
+                      <span class="chain-step-time"><b>880ms</b> · GPT 5.4</span>
+                    </div>
+                    <div class="chain-step-summary">使用派生属性 lx:hasUltimateBeneficiary，LLM 不感知递归</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet amber">⑥</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 06</span><span class="chain-step-tag rewrite">REWRITE</span>
+                      <span class="chain-step-title">Ontop 改写 · 视图展开</span>
+                      <span class="chain-step-time"><b>52ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">派生属性映射到 v_shareholder_path_up（底层 WITH RECURSIVE）</div>
+                    <div class="chain-detail">
+                      <div class="code-lang">SQL · UNDERLYING WITH RECURSIVE</div>
+<pre class="code-block"><span class="kw">WITH RECURSIVE</span> path(child_id, parent_id, ratio, depth) <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> child_id, parent_id, share_ratio, 1
+  <span class="kw">FROM</span> t_shareholder
+  <span class="kw">WHERE</span> child_id = <span class="str">'E001'</span>
+  <span class="kw">UNION ALL</span>
+  <span class="kw">SELECT</span> p.child_id, s.parent_id, s.share_ratio, p.depth + 1
+  <span class="kw">FROM</span> path p <span class="kw">JOIN</span> t_shareholder s
+    <span class="kw">ON</span> s.child_id = p.parent_id
+  <span class="kw">WHERE</span> p.depth &lt; 10
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> path <span class="kw">ORDER BY</span> depth, ratio <span class="kw">DESC</span>;</pre>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">⑦</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 07</span><span class="chain-step-tag gen">EXEC</span>
+                      <span class="chain-step-title">PG 执行</span>
+                      <span class="chain-step-time"><b>308ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">递归 CTE 4 行内完成，未触发深度上限</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet magenta">⑧</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 08</span><span class="chain-step-tag view">AGGREGATE</span>
+                      <span class="chain-step-title">路径聚合 · 最大持股链</span>
+                      <span class="chain-step-time"><b>2ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">沿每跳 max(share_ratio) 选最大持股链</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">path</span><span class="v">[ E001 → E042 → E107 → E520 ]</span></div>
+                      <div class="kv-row"><span class="k">ratios</span><span class="v">[ 0.67, 0.51, 0.80 ]</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet cyan">⑨</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 09</span><span class="chain-step-tag intent">BIND</span>
+                      <span class="chain-step-title">结果绑定 · 路径渲染</span>
+                      <span class="chain-step-time"><b>1ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">把路径节点和持股比例映射成 UI 可视化数据</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================ 状态③ 澄清反问 ================================================ -->
+      <div class="annot"><span class="dot"></span>状态③ · 歧义澄清</div>
+
+      <div class="user-msg"><div class="user-bubble">头部公司有哪些？</div></div>
+
+      <div class="agent-msg">
+        <div class="agent-icon clarify">?</div>
+        <div class="agent-body">
+          <div class="clarify-card">
+            <div class="clarify-head">
+              <span class="dot"></span>
+              <span>NEEDS CLARIFICATION · 置信度 0.42</span>
+            </div>
+            <div class="clarify-q">"<b style="color:var(--amber);">头部公司</b>" 在工商数据本体中没有唯一映射。请选择排序口径：</div>
+            <div class="clarify-options">
+              <button class="clarify-opt"><b>① 注册资本</b> 排序的前 N 家</button>
+              <button class="clarify-opt"><b>② 从业人数</b> 排序的前 N 家</button>
+              <button class="clarify-opt"><b>③ 融资轮次/金额</b> 排序的前 N 家</button>
+              <button class="clarify-opt muted">或继续描述您的口径…</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ================================================ 状态④ OBAC 切换 ================================================ -->
+      <div class="annot"><span class="dot"></span>状态④ · OBAC 切换 · 字段脱敏</div>
+
+      <div class="obac-banner">
+        <span class="ic">●</span>
+        <span>当前用户已切换到 <b>user_finance</b> · FinanceViewer · 后续查询将按其权限范围执行</span>
+      </div>
+
+      <div class="user-msg"><div class="user-bubble">蓝象的注册资本、实收资金分别是多少？货币代码是什么？</div></div>
+
+      <div class="agent-msg">
+        <div class="agent-icon">A</div>
+        <div class="agent-body">
+          <div class="agent-card" data-tabs>
+            <div class="tabs">
+              <button class="tab" data-tab="ans-4">答案</button>
+              <button class="tab active" data-tab="chain-4">思维链 <span class="badge">8 步 · 1 字段拒绝</span></button>
+              <div class="tab-meta">耗时 <b>465ms</b> · OBAC 部分阻断</div>
+            </div>
+
+            <div class="tab-pane" data-pane="ans-4">
+              <div class="answer-text">
+                根据您当前角色（<b>FinanceViewer</b>）的权限范围，<b>注册资本</b> 字段不在 scope 内，已脱敏。
+              </div>
+              <table class="result-table">
+                <thead><tr><th>字段</th><th>值</th><th>权限</th></tr></thead>
+                <tbody>
+                  <tr><td>注册资本</td><td class="mask-cell">●●●●●●●●</td><td><span class="pill deny">canView 拒绝</span></td></tr>
+                  <tr><td>实收资金</td><td class="mono">3,800,000.00 万元</td><td><span class="pill allow">允许</span></td></tr>
+                  <tr><td>货币代码</td><td class="mono">CNY</td><td><span class="pill allow">允许</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div class="tab-pane active" data-pane="chain-4">
+              <div class="chain-header">
+                <span class="lbl">CHAIN OF THOUGHT</span>
+                <div class="stats">
+                  <span><span class="stat-num">8</span><span class="stat-label">steps</span></span>
+                  <span><span class="stat-num">465ms</span><span class="stat-label">total</span></span>
+                  <span><span class="stat-num" style="color:var(--rose);">1</span><span class="stat-label">field denied</span></span>
+                </div>
+              </div>
+              <div class="chain-timeline">
+                <div class="chain-step">
+                  <div class="chain-bullet cyan">①</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 01</span><span class="chain-step-tag intent">INTENT</span><span class="chain-step-title">意图识别</span><span class="chain-step-time"><b>11ms</b></span></div>
+                    <div class="chain-step-summary">同状态①</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet violet">②</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 02</span><span class="chain-step-tag align">ALIGN</span><span class="chain-step-title">本体术语对齐</span><span class="chain-step-time"><b>7ms</b></span></div>
+                    <div class="chain-step-summary">同状态①</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet rose">③</div>
+                  <div class="chain-card" style="border-color:rgba(251,113,133,0.4); box-shadow: var(--glow-rose);">
+                    <div class="chain-card-head">
+                      <span class="chain-step-no">STEP 03</span><span class="chain-step-tag obac">OBAC</span>
+                      <span class="chain-step-title">权限注入 · <span style="color:var(--rose);">部分拒绝</span></span>
+                      <span class="chain-step-time"><b>6ms</b></span>
+                    </div>
+                    <div class="chain-step-summary">L4-canView 检查每个目标属性；<b style="color:var(--rose);">registered_capital 不在 FinanceViewer scope 内</b>，触发字段级脱敏</div>
+                    <div class="chain-detail">
+                      <div class="kv-row"><span class="k">delegator</span><span class="v">user_finance · FinanceViewer</span></div>
+                      <div class="kv-row"><span class="k">rule</span><span class="v muted">obac_predicate_functions_builtin_v3.yaml#L4-canView (line 152)</span></div>
+                      <div class="kv-row"><span class="k">scope check</span><span class="v">
+                        <ul>
+                          <li><span style="color:var(--rose);">✗</span> <b style="color:var(--rose);">lx:registeredCapital</b> — NOT in scope</li>
+                          <li><span style="color:var(--emerald);">✓</span> lx:paidInCapital — allowed</li>
+                          <li><span style="color:var(--emerald);">✓</span> lx:currencyCode — allowed</li>
+                        </ul>
+                      </span></div>
+                      <div class="kv-row"><span class="k">action</span><span class="v warn">SELECT 表达式中 registered_capital 替换为 mask_token</span></div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">④</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 04</span><span class="chain-step-tag gen">GENERATE</span><span class="chain-step-title">SPARQL 生成</span><span class="chain-step-time"><b>1.05s</b></span></div>
+                    <div class="chain-step-summary">SPARQL 含 mask 表达式</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">⑤</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 05</span><span class="chain-step-tag gen">VALIDATE</span><span class="chain-step-title">SPARQL 校验</span><span class="chain-step-time"><b>3ms</b></span></div>
+                    <div class="chain-step-summary">通过</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet amber">⑥</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 06</span><span class="chain-step-tag rewrite">REWRITE</span><span class="chain-step-title">Ontop 改写</span><span class="chain-step-time"><b>43ms</b></span></div>
+                    <div class="chain-step-summary">SQL 中 mask 表达式直接下推为 CASE WHEN</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet emerald">⑦</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 07</span><span class="chain-step-tag gen">EXEC</span><span class="chain-step-title">PG 执行</span><span class="chain-step-time"><b>394ms</b></span></div>
+                    <div class="chain-step-summary">1 行；mask 列在 SQL 阶段已替换</div>
+                  </div>
+                </div>
+
+                <div class="chain-step">
+                  <div class="chain-bullet cyan">⑧</div>
+                  <div class="chain-card">
+                    <div class="chain-card-head"><span class="chain-step-no">STEP 08</span><span class="chain-step-tag intent">BIND</span><span class="chain-step-title">结果绑定</span><span class="chain-step-time"><b>1ms</b></span></div>
+                    <div class="chain-step-summary">UI 渲染 mask 列时套用 .mask-cell 样式 + canView/deny 标签</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ 输入区 ============ -->
+      <div class="input-wrap">
+        <div class="input-suggests">
+          <span class="suggest-chip">最大股东?</span>
+          <span class="suggest-chip">融资历史</span>
+          <span class="suggest-chip">股权穿透</span>
+          <span class="suggest-chip">行政处罚</span>
+          <span class="suggest-chip">招投标记录</span>
+          <span class="suggest-chip">担保关系</span>
+          <span class="suggest-chip">对外投资</span>
+        </div>
+        <div class="input-box">
+          <div class="input-icon">⌘</div>
+          <textarea class="input-text" rows="1" placeholder="问蓝象工商数据任何问题，例如：「蓝象与阿里之间的最短股权路径？」"></textarea>
+          <button class="input-submit">
+            <span>发送</span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M22 2 11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </div>
+        <div class="input-foot">
+          <span>本体: <b>蓝象工商数据 0503</b> · LLM: <b>GPT 5.4</b> · 数据: <b>合成 seed (v1)</b></span>
+          <span>结果可能含 LLM 不确定性，请以 思维链 引用为准</span>
+        </div>
+      </div>
+
+    </div>
+  </main>
+</div>
+
+<script>
+  // ===== Tab 切换 =====
+  document.querySelectorAll('[data-tabs]').forEach(card => {
+    const tabs = card.querySelectorAll('.tab');
+    const panes = card.querySelectorAll('.tab-pane');
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const target = tab.dataset.tab;
+        tabs.forEach(t => t.classList.remove('active'));
+        panes.forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        card.querySelector('[data-pane="' + target + '"]').classList.add('active');
+      });
+    });
+  });
+
+  // ===== 主题切换 =====
+  const html = document.documentElement;
+  const btn = document.getElementById('themeToggle');
+  const lbl = document.getElementById('themeLabel');
+  const iconMoon = document.getElementById('iconMoon');
+  const iconSun = document.getElementById('iconSun');
+
+  function applyTheme(theme) {
+    html.setAttribute('data-theme', theme);
+    if (theme === 'dark') {
+      lbl.textContent = '暗黑模式';
+      iconMoon.classList.add('active'); iconSun.classList.remove('active');
+    } else {
+      lbl.textContent = '明亮模式';
+      iconSun.classList.add('active'); iconMoon.classList.remove('active');
+    }
+  }
+
+  btn.addEventListener('click', () => {
+    const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    applyTheme(next);
+  });
+</script>
+</body>
+</html>

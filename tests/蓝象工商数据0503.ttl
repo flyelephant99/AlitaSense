@@ -1,0 +1,2806 @@
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix ontofly: <http://ontofly.dev/schema/> .
+@prefix : <http://ontofly.dev/ontology/> .
+
+<http://ontofly.dev/ontology/> rdf:type owl:Ontology ;
+    rdfs:label "蓝象工商数据0503" .
+
+:Team rdf:type owl:Class ;
+    rdfs:label "团队" ;
+    ontofly:standardName "Team" ;
+    rdfs:comment "为特定目标组建的工作组或项目组。通过 belongs_to_department 关联 所属部门。团队成员通过 memberOfTeam 谓词关联。" ;
+    rdfs:subClassOf :Participant .
+
+:Product rdf:type owl:Class ;
+    rdfs:label "产品/商品/标的" ;
+    ontofly:standardName "Product" ;
+    rdfs:comment "被交易、被持有、被分析的核心标的物。覆盖金融产品（贷款/保险/基金）、 大宗商品（铁矿石/原油）、消费品、零部件、服务等所有\"被交易/流通/ 分析的对象\"。这是 IOCI Commodity 和金融 Product 的统一类。" ;
+    rdfs:subClassOf ontofly:Product .
+
+:CorporateExecutive rdf:type owl:Class ;
+    rdfs:label "企业高管" ;
+    ontofly:standardName "CorporateExecutive" ;
+    rdfs:comment "在企业中担任高级管理职务的人员" ;
+    rdfs:subClassOf :Participant ;
+    skos:altLabel "高管信息" .
+
+:GuaranteeInfo rdf:type owl:Class ;
+    rdfs:label "担保信息" ;
+    ontofly:standardName "GuaranteeInfo" ;
+    rdfs:comment "记录债务担保关系的详细信息" ;
+    rdfs:subClassOf :Event .
+
+:CompanyDirectorAndSupervisor rdf:type owl:Class ;
+    rdfs:label "公司董事监事" ;
+    ontofly:standardName "CompanyDirectorAndSupervisor" ;
+    rdfs:comment "公司治理中履行决策或监督职责的人员" ;
+    rdfs:subClassOf :Participant .
+
+:Participant rdf:type owl:Class ;
+    rdfs:label "参与者" ;
+    ontofly:standardName "Participant" ;
+    rdfs:comment "在业务系统中承担角色、发起或参与事件、签署合约、持有产品或资源、 接受评估的主体。分支机构/法人/股东/员工/政府/交易所都是它的实例， 通过 participant_type 或 roles 区分，不单独建子类。" ;
+    rdfs:subClassOf ontofly:Participant .
+
+:EnterpriseIndustry rdf:type owl:Class ;
+    rdfs:label "企业行业" ;
+    ontofly:standardName "EnterpriseIndustry" ;
+    rdfs:comment "企业所属的行业分类，通过行业代码标识，可记录有效/无效状态。" ;
+    rdfs:subClassOf :Condition ;
+    skos:altLabel "行业" ;
+    skos:altLabel "Industry" .
+
+:Contract rdf:type owl:Class ;
+    rdfs:label "合约" ;
+    ontofly:standardName "Contract" ;
+    rdfs:comment "约定参与者之间权利、义务、产品安排、条件条款的法律或业务协议载体。 通过 contains_condition 与 Condition 组合：合约里引用的利率/期限等 都建模为独立的 Condition 实例。" ;
+    rdfs:subClassOf ontofly:Contract .
+
+:Enterprise rdf:type owl:Class ;
+    rdfs:label "企业" ;
+    ontofly:standardName "Enterprise" ;
+    rdfs:comment "以法人/组织身份参与业务的参与者子类。公司、机构、合伙企业等 都是 Enterprise 的实例。" ;
+    rdfs:subClassOf :Participant .
+
+:EnterpriseNameHistory rdf:type owl:Class ;
+    rdfs:label "企业历史名称" ;
+    ontofly:standardName "EnterpriseNameHistory" ;
+    rdfs:comment "企业曾经使用过的名称及对应的有效时间段记录。" ;
+    rdfs:subClassOf :Enterprise ;
+    skos:altLabel "历史名称" .
+
+:ResourceItem rdf:type owl:Class ;
+    rdfs:label "资源项/证据项" ;
+    ontofly:standardName "ResourceItem" ;
+    rdfs:comment "支撑语义对象成立、身份识别、规则判定、事件证实、研判结论的 数据、证件、报告、记录等材料。" ;
+    rdfs:subClassOf ontofly:ResourceItem .
+
+:EnterpriseWechatPublicAccount rdf:type owl:Class ;
+    rdfs:label "企业微信公众号" ;
+    ontofly:standardName "EnterpriseWechatPublicAccount" ;
+    rdfs:comment "企业在微信平台注册并运营的公众号，包含微信名称、ID及描述信息。" ;
+    rdfs:subClassOf :Channel ;
+    skos:altLabel "微信公众号" .
+
+:EnterpriseLegalPersonHistory rdf:type owl:Class ;
+    rdfs:label "企业历史法人" ;
+    ontofly:standardName "EnterpriseLegalPersonHistory" ;
+    rdfs:comment "曾担任企业法定代表人的历史人员记录，包含任职起止时间。" ;
+    rdfs:subClassOf :Person ;
+    skos:altLabel "历史法人" ;
+    skos:altLabel "LegalPerson" .
+
+:Channel rdf:type owl:Class ;
+    rdfs:label "渠道/通道" ;
+    ontofly:standardName "Channel" ;
+    rdfs:comment "商品流、物流、资金流、信息流、风险流、数据流经过的路径性对象。 包括物理航线、数字通道、API、交易所、咽喉海峡等。" ;
+    rdfs:subClassOf ontofly:Channel .
+
+:Account rdf:type owl:Class ;
+    rdfs:label "账户/账务" ;
+    ontofly:standardName "Account" ;
+    rdfs:comment "记录资金、资产、负债、权益、库存、台账的信息载体。 覆盖金融账户、总账科目、ERP 库存账、应收应付账等。" ;
+    rdfs:subClassOf ontofly:Account .
+
+:EnterpriseWebsite rdf:type owl:Class ;
+    rdfs:label "企业网址" ;
+    ontofly:standardName "EnterpriseWebsite" ;
+    rdfs:comment "企业对外公开的网络地址，包含网址类型、名称及URL。" ;
+    rdfs:subClassOf :Channel ;
+    skos:altLabel "企业官网" .
+
+:Role rdf:type owl:Class ;
+    rdfs:label "角色" ;
+    ontofly:standardName "Role" ;
+    rdfs:comment "定义参与者在系统中的权限和职责集合。通过 hasRole 谓词将 Person/Agent 与 Role 关联，通过 grants_actions 和 applies_to_entity_types 定义 角色的权限范围。支持通过 parent_role 实现角色继承。" ;
+    rdfs:subClassOf :Participant .
+
+:Person rdf:type owl:Class ;
+    rdfs:label "个人" ;
+    ontofly:standardName "Person" ;
+    rdfs:comment "以自然人身份参与业务的参与者子类。员工、客户、股东、法定代表人等 都是 Person 的实例。" ;
+    rdfs:subClassOf :Participant .
+
+:Department rdf:type owl:Class ;
+    rdfs:label "部门" ;
+    ontofly:standardName "Department" ;
+    rdfs:comment "组织内部的行政或业务单元。通过 parent_department 支持多级部门层级， 通过 belongs_to_enterprise 关联所属企业。部门是 OBAC 权限范围的 核心边界单元。" ;
+    rdfs:subClassOf :Participant .
+
+:Project rdf:type owl:Class ;
+    rdfs:label "项目" ;
+    ontofly:standardName "Project" ;
+    rdfs:comment "为达成明确目标而组织资源、计划、预算、进度、风险、交付和验收的 管理与执行对象。覆盖研发项目、交付项目、实施项目、工程项目、 咨询项目等。项目与全部其它 11 个核心类都有直接关系，是业务型 本体中天然的\"交叉枢纽\"实体。" ;
+    rdfs:subClassOf ontofly:Project .
+
+:EnterpriseOutboundInvestment rdf:type owl:Class ;
+    rdfs:label "企业对外投资" ;
+    ontofly:standardName "EnterpriseOutboundInvestment" ;
+    rdfs:comment "企业向外部主体投入资金或资源的行为记录" ;
+    rdfs:subClassOf :Event .
+
+:Event rdf:type owl:Class ;
+    rdfs:label "事件" ;
+    ontofly:standardName "Event" ;
+    rdfs:comment "业务过程中发生的状态变化、交易、扰动、公告、合规动作等事实性发生事项。 通过 event_subtype 枚举区分事件类型（交易/生命周期/风险/政策/通讯）， 和其它 11 个核心类采用一致的 slot + enum 建模方式。" ;
+    rdfs:subClassOf ontofly:Event .
+
+:Agent rdf:type owl:Class ;
+    rdfs:label "智能体" ;
+    ontofly:standardName "Agent" ;
+    rdfs:comment "AI 代理，代表个人或企业执行业务操作。Agent 的有效权限 = 委托人权限 ∩ 策略范围（scope_* 属性定义）。通过 actsOnBehalfOf 谓词关联委托人， 通过 supervisedBy 关联人类监管者，通过 delegatedPermissionScope 关联 被授予的角色。" ;
+    rdfs:subClassOf :Participant .
+
+:Indicator rdf:type owl:Class ;
+    rdfs:label "指标/指数" ;
+    ontofly:standardName "Indicator" ;
+    rdfs:comment "对业务对象状态、价格、数量、趋势进行定量观测的对象。 覆盖经营分析 KPI、金融指标、宏观经济、物流/库存/气象等所有可度量对象。 IOCI 的 MarketIndicator 的跨行业泛化版。" ;
+    rdfs:subClassOf ontofly:Indicator .
+
+:Condition rdf:type owl:Class ;
+    rdfs:label "条件/规则" ;
+    ontofly:standardName "Condition" ;
+    rdfs:comment "约束业务对象行为、适用范围、评分、阈值、期限、权重、优先级的 规则或参数集合。可通过 applies_to 作用于任何 BusinessEntity 子类。" ;
+    rdfs:subClassOf ontofly:Condition .
+
+:EnterpriseScale rdf:type owl:Class ;
+    rdfs:label "企业规模" ;
+    ontofly:standardName "EnterpriseScale" ;
+    rdfs:comment "衡量企业经营体量大小的等级分类" ;
+    rdfs:subClassOf :Assessment .
+
+:BiddingInfo rdf:type owl:Class ;
+    rdfs:label "招投标信息" ;
+    ontofly:standardName "BiddingInfo" ;
+    rdfs:comment "招标与投标活动的公告及结果记录" ;
+    rdfs:subClassOf :Event .
+
+:企业 rdf:type owl:Class ;
+    rdfs:label "企业" ;
+    ontofly:standardName "企业" ;
+    rdfs:comment "自 schema 导入：企业基本信息" ;
+    rdfs:subClassOf :Participant ;
+    skos:altLabel "企业基本信息" .
+
+:企业股东 rdf:type owl:Class ;
+    rdfs:label "企业股东" ;
+    ontofly:standardName "企业股东" ;
+    rdfs:comment "自 schema 导入：企业股东" ;
+    rdfs:subClassOf :Participant .
+
+:EnterpriseRegisteredCapitalHistory rdf:type owl:Class ;
+    rdfs:label "企业历史注册资本" ;
+    ontofly:standardName "EnterpriseRegisteredCapitalHistory" ;
+    rdfs:comment "记录企业注册资本历次变更的金额、币种及变更时间。" ;
+    rdfs:subClassOf :Event ;
+    skos:altLabel "历史注册资本" .
+
+:EnterpriseAddress rdf:type owl:Class ;
+    rdfs:label "企业地址" ;
+    ontofly:standardName "EnterpriseAddress" ;
+    rdfs:comment "企业注册或经营所在的地理位置" ;
+    rdfs:subClassOf :Location ;
+    skos:altLabel "企业地址比" .
+
+:Assessment rdf:type owl:Class ;
+    rdfs:label "评估/研判" ;
+    ontofly:standardName "Assessment" ;
+    rdfs:comment "由指标、事件、规则综合后形成的分析型结论、驱动因子、评级、估值或预测。 本类吸收了 IOCI 的 Factor 概念：当 assessment_kind=factor 时， 实例表示一个驱动因子（有方向性和权重）；其他 kind 值则对应 rating、 score、valuation、projection、judgment 等研判角色。" ;
+    rdfs:subClassOf ontofly:Assessment .
+
+:EnterpriseFundingInfo rdf:type owl:Class ;
+    rdfs:label "企业融资信息" ;
+    ontofly:standardName "EnterpriseFundingInfo" ;
+    rdfs:comment "记录企业获得融资的轮次、金额等信息" ;
+    rdfs:subClassOf :Event .
+
+:EnterpriseEmail rdf:type owl:Class ;
+    rdfs:label "企业邮箱" ;
+    ontofly:standardName "EnterpriseEmail" ;
+    rdfs:comment "企业对外公开或登记的电子邮箱信息及其获取来源描述。" ;
+    rdfs:subClassOf :Enterprise ;
+    skos:altLabel "公司邮箱" .
+
+:AdministrativePenalty rdf:type owl:Class ;
+    rdfs:label "行政处罚" ;
+    ontofly:standardName "AdministrativePenalty" ;
+    rdfs:comment "行政机关对违法行为人作出的惩戒决定" ;
+    rdfs:subClassOf :Event .
+
+:EnterpriseChangeRecord rdf:type owl:Class ;
+    rdfs:label "企业变更记录" ;
+    ontofly:standardName "EnterpriseChangeRecord" ;
+    rdfs:comment "记录企业工商登记信息发生变更的事项，包含变更项目、变更前后内容及变更日期。" ;
+    rdfs:subClassOf :Event ;
+    skos:altLabel "变更记录" ;
+    skos:altLabel "Change" .
+
+:AgentCredential rdf:type owl:Class ;
+    rdfs:label "智能体凭证" ;
+    ontofly:standardName "AgentCredential" ;
+    rdfs:comment "Agent 的身份认证载体。支持 API 密钥、OAuth 令牌、数字证书等多种 凭证类型。通过 authenticatedBy 谓词与 Agent 关联。" ;
+    rdfs:subClassOf :ResourceItem .
+
+:Location rdf:type owl:Class ;
+    rdfs:label "位置/区域" ;
+    ontofly:standardName "Location" ;
+    rdfs:comment "描述业务对象空间分布、服务区域、地址、风险区域、航道、虚拟位置的对象。 通过 parent_location 支持层级（皮尔巴拉 → 澳大利亚）。" ;
+    rdfs:subClassOf ontofly:Location .
+
+:EnterpriseBranch rdf:type owl:Class ;
+    rdfs:label "企业分支机构" ;
+    ontofly:standardName "EnterpriseBranch" ;
+    rdfs:comment "企业在注册地以外设立的分支机构，具有独立的机构名称和ID，隶属于母企业。" ;
+    rdfs:subClassOf :Enterprise ;
+    skos:altLabel "分支机构" ;
+    skos:altLabel "Branch" .
+
+:EnterpriseKeyStaff rdf:type owl:Class ;
+    rdfs:label "企业主要人员" ;
+    ontofly:standardName "EnterpriseKeyStaff" ;
+    rdfs:comment "在企业中担任重要职位的人员，包括法定代表人、高管、董监事等，记录职位和任职状态。" ;
+    rdfs:subClassOf :Person ;
+    skos:altLabel "主要人员" ;
+    skos:altLabel "Staff" .
+
+:ShareRatioInfo rdf:type owl:Class ;
+    rdfs:label "股比信息" ;
+    ontofly:standardName "ShareRatioInfo" ;
+    rdfs:comment "记录股东在企业中认缴/实缴资本及持股比例的详细数据。" ;
+    rdfs:subClassOf :企业股东 ;
+    skos:altLabel "股东出资比例" .
+
+:team_purpose rdf:type owl:DatatypeProperty ;
+    rdfs:label "team_purpose" ;
+    rdfs:domain :Team ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:person_rank rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_rank" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 person_rank" .
+
+:propose_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "propose_date" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 propose_date" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:person_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_code" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 person_code" .
+
+:job_status rdf:type owl:DatatypeProperty ;
+    rdfs:label "job_status" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 job_status" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:end_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "end_date" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 end_date" .
+
+:main_staff_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "main_staff_type" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 main_staff_type" .
+
+:pass_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "pass_date" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 pass_date" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:session_cnt rdf:type owl:DatatypeProperty ;
+    rdfs:label "session_cnt" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 session_cnt" .
+
+:start_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "start_date" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 start_date" .
+
+:propose_notice_dt rdf:type owl:DatatypeProperty ;
+    rdfs:label "propose_notice_dt" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 propose_notice_dt" .
+
+:person_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_name" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 person_name" .
+
+:note rdf:type owl:DatatypeProperty ;
+    rdfs:label "note" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 note" .
+
+:title_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "title_name" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 title_name" .
+
+:pass_notice_dt rdf:type owl:DatatypeProperty ;
+    rdfs:label "pass_notice_dt" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 pass_notice_dt" .
+
+:depart_reason rdf:type owl:DatatypeProperty ;
+    rdfs:label "depart_reason" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 depart_reason" .
+
+:depart_reason_note rdf:type owl:DatatypeProperty ;
+    rdfs:label "depart_reason_note" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 depart_reason_note" .
+
+:info_update_dt rdf:type owl:DatatypeProperty ;
+    rdfs:label "info_update_dt" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 info_update_dt" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:title_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "title_code" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 title_code" .
+
+:关联公司 rdf:type owl:DatatypeProperty ;
+    rdfs:label "关联公司" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 relation_company" .
+
+:担保事项描述 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保事项描述" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantee_event_desc" .
+
+:是否履行完毕 rdf:type owl:DatatypeProperty ;
+    rdfs:label "是否履行完毕" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> ;
+    rdfs:comment "自 schema 导入：字段 is_perform_complete" .
+
+:反担保资产 rdf:type owl:DatatypeProperty ;
+    rdfs:label "反担保资产" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 counter_guarantee_asset" .
+
+:反担保方名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "反担保方名称" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 counter_guarantor_cname" .
+
+:担保结束日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保结束日期" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "自 schema 导入：字段 guarantee_end_dt" .
+
+:担保方名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保方名称" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantor_ename" .
+
+:被担保方信用评级 rdf:type owl:DatatypeProperty ;
+    rdfs:label "被担保方信用评级" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarted_credit_rate" .
+
+:反担保方披露关系 rdf:type owl:DatatypeProperty ;
+    rdfs:label "反担保方披露关系" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cnter_guartor_disc_rel" .
+
+:是否历史记录 rdf:type owl:DatatypeProperty ;
+    rdfs:label "是否历史记录" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> ;
+    rdfs:comment "自 schema 导入：字段 is_history" .
+
+:担保金额 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保金额" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantee_amt" .
+
+:报告期类型 rdf:type owl:DatatypeProperty ;
+    rdfs:label "报告期类型" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 report_dt_type" .
+
+:交易日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "交易日期" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "自 schema 导入：字段 trade_date" .
+
+:担保期限 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保期限" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantee_term" .
+
+:币种代码 rdf:type owl:DatatypeProperty ;
+    rdfs:label "币种代码" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cry_cd" .
+
+:报告日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "报告日期" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "自 schema 导入：字段 report_dt" .
+
+:担保方披露关系 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保方披露关系" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantor_disc_rel" .
+
+:被担保方披露关系 rdf:type owl:DatatypeProperty ;
+    rdfs:label "被担保方披露关系" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantored_disc_rel" .
+
+:是否关联交易 rdf:type owl:DatatypeProperty ;
+    rdfs:label "是否关联交易" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> ;
+    rdfs:comment "自 schema 导入：字段 is_rel_trade" .
+
+:债权人代码 rdf:type owl:DatatypeProperty ;
+    rdfs:label "债权人代码" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 creditor_cd" .
+
+:信息披露方名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "信息披露方名称" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 info_disc_name" .
+
+:公告日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "公告日期" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "自 schema 导入：字段 notice_dt" .
+
+:统一社会信用代码 rdf:type owl:DatatypeProperty ;
+    rdfs:label "统一社会信用代码" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:被担保方名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "被担保方名称" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantored_ename" .
+
+:主体名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "主体名称" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:报告年度 rdf:type owl:DatatypeProperty ;
+    rdfs:label "报告年度" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 report_dt_year" .
+
+:担保开始日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保开始日期" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "自 schema 导入：字段 guarantee_begin_dt" .
+
+:担保方式 rdf:type owl:DatatypeProperty ;
+    rdfs:label "担保方式" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 guarantee_mode" .
+
+:债权人 rdf:type owl:DatatypeProperty ;
+    rdfs:label "债权人" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 creditor" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:depart_reason rdf:type owl:DatatypeProperty ;
+    rdfs:label "depart_reason" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 depart_reason" .
+
+:depart_reason_note rdf:type owl:DatatypeProperty ;
+    rdfs:label "depart_reason_note" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 depart_reason_note" .
+
+:propose_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "propose_date" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 propose_date" .
+
+:is_valid rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_valid" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 is_valid" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:job_status rdf:type owl:DatatypeProperty ;
+    rdfs:label "job_status" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 job_status" .
+
+:end_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "end_date" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 end_date" .
+
+:title_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "title_code" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 title_code" .
+
+:person_rank rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_rank" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 person_rank" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:propose_notice_dt rdf:type owl:DatatypeProperty ;
+    rdfs:label "propose_notice_dt" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 propose_notice_dt" .
+
+:pass_notice_dt rdf:type owl:DatatypeProperty ;
+    rdfs:label "pass_notice_dt" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 pass_notice_dt" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:start_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "start_date" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 start_date" .
+
+:note rdf:type owl:DatatypeProperty ;
+    rdfs:label "note" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 note" .
+
+:pass_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "pass_date" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 pass_date" .
+
+:industry_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "industry_code" ;
+    rdfs:domain :EnterpriseIndustry ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "行业代码" .
+
+:is_valid rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_valid" ;
+    rdfs:domain :EnterpriseIndustry ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> ;
+    rdfs:comment "行业分类是否有效" .
+
+:telephone rdf:type owl:DatatypeProperty ;
+    rdfs:label "telephone" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业联系电话" .
+
+:register_address rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_address" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "注册地址" .
+
+:brief rdf:type owl:DatatypeProperty ;
+    rdfs:label "brief" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业简介" .
+
+:reg_address_longitude rdf:type owl:DatatypeProperty ;
+    rdfs:label "reg_address_longitude" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "注册地址经度" .
+
+:org_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "org_code" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:business_address rdf:type owl:DatatypeProperty ;
+    rdfs:label "business_address" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "经营地址" .
+
+:business_scope rdf:type owl:DatatypeProperty ;
+    rdfs:label "business_scope" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "业务经营范围" .
+
+:actual_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "actual_capital" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "实收资金" .
+
+:website rdf:type owl:DatatypeProperty ;
+    rdfs:label "website" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业官网URL" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "社会统一信用代码" .
+
+:organization_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "organization_code" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "组织机构代码" .
+
+:english_short_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "english_short_name" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "英文简称" .
+
+:entity_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_type" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业类型" .
+
+:short_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "short_name" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业简称" .
+
+:english_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "english_name" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "英文全称" .
+
+:entity_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_id" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业唯一ID" .
+
+:industry rdf:type owl:DatatypeProperty ;
+    rdfs:label "industry" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:reg_address_latitude rdf:type owl:DatatypeProperty ;
+    rdfs:label "reg_address_latitude" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "注册地址纬度" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业名称" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "注册码" .
+
+:start_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "start_date" ;
+    rdfs:domain :EnterpriseNameHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "历史名称开始使用时间" .
+
+:change_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "change_date" ;
+    rdfs:domain :EnterpriseNameHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "更名时间" .
+
+:entity_history_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_history_name" ;
+    rdfs:domain :EnterpriseNameHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "企业历史曾用名" .
+
+:wechat_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "wechat_id" ;
+    rdfs:domain :EnterpriseWechatPublicAccount ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "微信公众号ID" .
+
+:wechat_description rdf:type owl:DatatypeProperty ;
+    rdfs:label "wechat_description" ;
+    rdfs:domain :EnterpriseWechatPublicAccount ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "微信公众号描述" .
+
+:wechat_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "wechat_name" ;
+    rdfs:domain :EnterpriseWechatPublicAccount ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "微信公众号名称" .
+
+:person_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_id" ;
+    rdfs:domain :EnterpriseLegalPersonHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "法人ID" .
+
+:date rdf:type owl:DatatypeProperty ;
+    rdfs:label "date" ;
+    rdfs:domain :EnterpriseLegalPersonHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "法人任职结束时间" .
+
+:person_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_name" ;
+    rdfs:domain :EnterpriseLegalPersonHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "法人姓名" .
+
+:start_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "start_date" ;
+    rdfs:domain :EnterpriseLegalPersonHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "法人任职开始时间" .
+
+:web_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "web_type" ;
+    rdfs:domain :EnterpriseWebsite ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "网址类型" .
+
+:web_url rdf:type owl:DatatypeProperty ;
+    rdfs:label "web_url" ;
+    rdfs:domain :EnterpriseWebsite ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "网址URL" .
+
+:web_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "web_name" ;
+    rdfs:domain :EnterpriseWebsite ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "网址名称" .
+
+:grants_actions rdf:type owl:DatatypeProperty ;
+    rdfs:label "grants_actions" ;
+    rdfs:domain :Role ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "如 view, edit, create, delete, approve, execute" .
+
+:role_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "role_code" ;
+    rdfs:domain :Role ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:is_system_role rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_system_role" ;
+    rdfs:domain :Role ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> .
+
+:role_level rdf:type owl:DatatypeProperty ;
+    rdfs:label "role_level" ;
+    rdfs:domain :Role ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:applies_to_entity_types rdf:type owl:DatatypeProperty ;
+    rdfs:label "applies_to_entity_types" ;
+    rdfs:domain :Role ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:person_title rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_title" ;
+    rdfs:domain :Person ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:email rdf:type owl:DatatypeProperty ;
+    rdfs:label "email" ;
+    rdfs:domain :Person ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:employee_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "employee_id" ;
+    rdfs:domain :Person ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:clearance_level rdf:type owl:DatatypeProperty ;
+    rdfs:label "clearance_level" ;
+    rdfs:domain :Person ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "0-5，用于数据访问控制" .
+
+:approval_limit rdf:type owl:DatatypeProperty ;
+    rdfs:label "approval_limit" ;
+    rdfs:domain :Person ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> .
+
+:dept_level rdf:type owl:DatatypeProperty ;
+    rdfs:label "dept_level" ;
+    rdfs:domain :Department ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "1=一级部门, 2=二级部门, 以此类推" .
+
+:dept_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "dept_code" ;
+    rdfs:domain :Department ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:investee_legal_person rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_legal_person" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_legal_person" .
+
+:shareholder_percent rdf:type owl:DatatypeProperty ;
+    rdfs:label "shareholder_percent" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 shareholder_percent" .
+
+:investee_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_name" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_name" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:currency_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "currency_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 currency_code" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:subscribed_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_capital" .
+
+:subscribed_capital_cny rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital_cny" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_capital_cny" .
+
+:share_hold_number rdf:type owl:DatatypeProperty ;
+    rdfs:label "share_hold_number" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 share_hold_number" .
+
+:investee_credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_credit_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_credit_code" .
+
+:investee_register_department_area_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_register_department_area_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_register_department_area_code" .
+
+:investee_status rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_status" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_status" .
+
+:investee_status_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_status_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_status_code" .
+
+:is_history rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_history" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 is_history" .
+
+:investee_register_department rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_register_department" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_register_department" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:subscribed_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_date" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_date" .
+
+:contributed_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "contributed_capital" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 contributed_capital" .
+
+:investee_regist_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_regist_capital" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_regist_capital" .
+
+:investee_register_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_register_date" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_register_date" .
+
+:is_ipo rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_ipo" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 is_ipo" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:investee_register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "investee_register_code" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 investee_register_code" .
+
+:requires_human_approval rdf:type owl:DatatypeProperty ;
+    rdfs:label "requires_human_approval" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> .
+
+:agent_model rdf:type owl:DatatypeProperty ;
+    rdfs:label "agent_model" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "如 claude-opus-4-7, gpt-4o" .
+
+:is_active rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_active" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> .
+
+:scope_data_classification rdf:type owl:DatatypeProperty ;
+    rdfs:label "scope_data_classification" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:scope_max_action rdf:type owl:DatatypeProperty ;
+    rdfs:label "scope_max_action" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:agent_version rdf:type owl:DatatypeProperty ;
+    rdfs:label "agent_version" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:max_delegation_depth rdf:type owl:DatatypeProperty ;
+    rdfs:label "max_delegation_depth" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "0=不可转授权" .
+
+:scope_entity_types rdf:type owl:DatatypeProperty ;
+    rdfs:label "scope_entity_types" ;
+    rdfs:domain :Agent ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:标签类别编码 rdf:type owl:DatatypeProperty ;
+    rdfs:label "标签类别编码" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 tag_category_code" .
+
+:标签类型 rdf:type owl:DatatypeProperty ;
+    rdfs:label "标签类型" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 tag_type" .
+
+:标签类型编码 rdf:type owl:DatatypeProperty ;
+    rdfs:label "标签类型编码" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 tag_type_code" .
+
+:名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "名称" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 tag_name" .
+
+:标签类别 rdf:type owl:DatatypeProperty ;
+    rdfs:label "标签类别" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 tag_category" .
+
+:project_no rdf:type owl:DatatypeProperty ;
+    rdfs:label "project_no" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 project_no" .
+
+:announce_text rdf:type owl:DatatypeProperty ;
+    rdfs:label "announce_text" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "公告全文信息" .
+
+:publish_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "publish_time" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 publish_time" .
+
+:area_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "area_code" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 area_code" .
+
+:project_summary rdf:type owl:DatatypeProperty ;
+    rdfs:label "project_summary" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 project_summary" .
+
+:bid_role rdf:type owl:DatatypeProperty ;
+    rdfs:label "bid_role" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 bid_role" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:bid_invitation_party rdf:type owl:DatatypeProperty ;
+    rdfs:label "bid_invitation_party" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "招标单位名称" .
+
+:announce_title rdf:type owl:DatatypeProperty ;
+    rdfs:label "announce_title" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 announce_title" .
+
+:bid_invitation_agency rdf:type owl:DatatypeProperty ;
+    rdfs:label "bid_invitation_agency" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "代理机构名称" .
+
+:project_bid_money rdf:type owl:DatatypeProperty ;
+    rdfs:label "project_bid_money" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 project_bid_money" .
+
+:bidder rdf:type owl:DatatypeProperty ;
+    rdfs:label "bidder" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "投标单位名称" .
+
+:industry_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "industry_code" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 industry_code" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:announce_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "announce_type" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 announce_type" .
+
+:announce_type_sub rdf:type owl:DatatypeProperty ;
+    rdfs:label "announce_type_sub" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 announce_type_sub" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:register_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_date" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_date" .
+
+:cancel_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "cancel_date" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cancel_date" .
+
+:entity_type_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_type_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_type_code" .
+
+:currency_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "currency_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 currency_code" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:organization_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "organization_type" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 organization_type" .
+
+:register_department rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_department" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_department" .
+
+:legal_person rdf:type owl:DatatypeProperty ;
+    rdfs:label "legal_person" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 legal_person" .
+
+:check_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "check_date" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 check_date" .
+
+:organization_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "organization_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 organization_code" .
+
+:actual_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "actual_capital" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 actual_capital" .
+
+:revoke_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "revoke_date" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 revoke_date" .
+
+:province_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "province_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 province_code" .
+
+:revoke_basis rdf:type owl:DatatypeProperty ;
+    rdfs:label "revoke_basis" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 revoke_basis" .
+
+:employee_cnt rdf:type owl:DatatypeProperty ;
+    rdfs:label "employee_cnt" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 employee_cnt" .
+
+:business_start_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "business_start_time" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 business_start_time" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:legal_person_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "legal_person_type" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 legal_person_type" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:entity_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_type" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_type" .
+
+:revoke_reason rdf:type owl:DatatypeProperty ;
+    rdfs:label "revoke_reason" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 revoke_reason" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:business_end_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "business_end_time" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 business_end_time" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:cancel_reason rdf:type owl:DatatypeProperty ;
+    rdfs:label "cancel_reason" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cancel_reason" .
+
+:register_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_capital" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_capital" .
+
+:district_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "district_code" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 district_code" .
+
+:entity_status rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_status" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_status" .
+
+:business_scope rdf:type owl:DatatypeProperty ;
+    rdfs:label "business_scope" ;
+    rdfs:domain :企业 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 business_scope" .
+
+:start_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "start_date" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 start_date" .
+
+:is_history rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_history" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 is_history" .
+
+:contributed_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "contributed_date" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 contributed_date" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:country_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "country_code" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 country_code" .
+
+:contributed_capital_ccy_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "contributed_capital_ccy_code" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 contributed_capital_ccy_code" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:contributed_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "contributed_capital" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 contributed_capital" .
+
+:subscribed_capital_ccy_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital_ccy_code" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_capital_ccy_code" .
+
+:subscribed_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_capital" .
+
+:shareholder_percent rdf:type owl:DatatypeProperty ;
+    rdfs:label "shareholder_percent" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 shareholder_percent" .
+
+:subscribed_capital_cny rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital_cny" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_capital_cny" .
+
+:stock_num rdf:type owl:DatatypeProperty ;
+    rdfs:label "stock_num" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 stock_num" .
+
+:identify_no rdf:type owl:DatatypeProperty ;
+    rdfs:label "identify_no" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 identify_no" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:shareholder_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "shareholder_name" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 shareholder_name" .
+
+:subscribed_capital_detail rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital_detail" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_capital_detail" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:country rdf:type owl:DatatypeProperty ;
+    rdfs:label "country" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 country" .
+
+:shareholder_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "shareholder_id" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "股东ID" .
+
+:subscribed_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_date" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 subscribed_date" .
+
+:contributed_capital_detail rdf:type owl:DatatypeProperty ;
+    rdfs:label "contributed_capital_detail" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 contributed_capital_detail" .
+
+:share_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "share_type" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 share_type" .
+
+:shareholder_type_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "shareholder_type_code" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 shareholder_type_code" .
+
+:end_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "end_date" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 end_date" .
+
+:identify_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "identify_type" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 identify_type" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:shareholder_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "shareholder_type" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 shareholder_type" .
+
+:change_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "change_date" ;
+    rdfs:domain :EnterpriseRegisteredCapitalHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "注册资本变更时间" .
+
+:regist_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "regist_capital" ;
+    rdfs:domain :EnterpriseRegisteredCapitalHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "注册资本金额" .
+
+:regist_capital_info rdf:type owl:DatatypeProperty ;
+    rdfs:label "regist_capital_info" ;
+    rdfs:domain :EnterpriseRegisteredCapitalHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "注册资本金额原始文本" .
+
+:start_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "start_date" ;
+    rdfs:domain :EnterpriseRegisteredCapitalHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "注册资本生效开始时间" .
+
+:regist_capital_ccy_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "regist_capital_ccy_code" ;
+    rdfs:domain :EnterpriseRegisteredCapitalHistory ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "注册资本币种代码" .
+
+:after_region_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "after_region_code" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "迁入区码值" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:bd_latitude rdf:type owl:DatatypeProperty ;
+    rdfs:label "bd_latitude" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "百度纬度" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:date rdf:type owl:DatatypeProperty ;
+    rdfs:label "date" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 date" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:address_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "address_type" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 address_type" .
+
+:address rdf:type owl:DatatypeProperty ;
+    rdfs:label "address" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 address" .
+
+:gd_longitude rdf:type owl:DatatypeProperty ;
+    rdfs:label "gd_longitude" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "高德经度" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:migrate_from_address rdf:type owl:DatatypeProperty ;
+    rdfs:label "migrate_from_address" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "迁出地址" .
+
+:gd_latitude rdf:type owl:DatatypeProperty ;
+    rdfs:label "gd_latitude" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "高德纬度" .
+
+:migrate_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "migrate_date" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "地址迁移日期" .
+
+:migrate_to_address rdf:type owl:DatatypeProperty ;
+    rdfs:label "migrate_to_address" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "迁入地址" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:bd_longitude rdf:type owl:DatatypeProperty ;
+    rdfs:label "bd_longitude" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "百度经度" .
+
+:address_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "address_code" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 address_code" .
+
+:before_region_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "before_region_code" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "迁出区码值" .
+
+:after_invest_valuation rdf:type owl:DatatypeProperty ;
+    rdfs:label "after_invest_valuation" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 after_invest_valuation" .
+
+:financing_round_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "financing_round_code" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 financing_round_code" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 rid" .
+
+:financing_round_investor rdf:type owl:DatatypeProperty ;
+    rdfs:label "financing_round_investor" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 financing_round_investor" .
+
+:credit_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "credit_code" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:invest_amount_estimate rdf:type owl:DatatypeProperty ;
+    rdfs:label "invest_amount_estimate" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 invest_amount_estimate" .
+
+:financing_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "financing_date" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 financing_date" .
+
+:before_invest_valuation rdf:type owl:DatatypeProperty ;
+    rdfs:label "before_invest_valuation" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 before_invest_valuation" .
+
+:currency rdf:type owl:DatatypeProperty ;
+    rdfs:label "currency" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 currency" .
+
+:financing_round rdf:type owl:DatatypeProperty ;
+    rdfs:label "financing_round" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 financing_round" .
+
+:entity_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_name" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:cd_update_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_update_time" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_update_time" .
+
+:invest_amount rdf:type owl:DatatypeProperty ;
+    rdfs:label "invest_amount" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 invest_amount" .
+
+:register_code rdf:type owl:DatatypeProperty ;
+    rdfs:label "register_code" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:precise rdf:type owl:DatatypeProperty ;
+    rdfs:label "precise" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 precise" .
+
+:cd_create_time rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_create_time" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_create_time" .
+
+:cd_opt_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "cd_opt_type" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 cd_opt_type" .
+
+:name rdf:type owl:DatatypeProperty ;
+    rdfs:label "name" ;
+    rdfs:domain :EnterpriseEmail ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "邮箱获取描述" .
+
+:email rdf:type owl:DatatypeProperty ;
+    rdfs:label "email" ;
+    rdfs:domain :EnterpriseEmail ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "公司邮箱地址" .
+
+:date rdf:type owl:DatatypeProperty ;
+    rdfs:label "date" ;
+    rdfs:domain :EnterpriseEmail ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "邮箱获取日期" .
+
+:处罚机关类型 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚机关类型" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 department_type" .
+
+:罚款金额 rdf:type owl:DatatypeProperty ;
+    rdfs:label "罚款金额" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_amount" .
+
+:行政区划名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "行政区划名称" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 district_name" .
+
+:处罚类型一级分类 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚类型一级分类" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_type1" .
+
+:所属地区 rdf:type owl:DatatypeProperty ;
+    rdfs:label "所属地区" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 area" .
+
+:处罚开始日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚开始日期" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_start_date" .
+
+:处罚内容 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚内容" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_content" .
+
+:处罚结束日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚结束日期" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_end_date" .
+
+:没收违法所得金额 rdf:type owl:DatatypeProperty ;
+    rdfs:label "没收违法所得金额" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 confiscate_illegal_gains_amount" .
+
+:状态 rdf:type owl:DatatypeProperty ;
+    rdfs:label "状态" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 status" .
+
+:处罚变更信息 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚变更信息" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_change_info" .
+
+:统一社会信用代码 rdf:type owl:DatatypeProperty ;
+    rdfs:label "统一社会信用代码" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 credit_code" .
+
+:公示结束日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "公示结束日期" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 publish_end_date" .
+
+:没收金额 rdf:type owl:DatatypeProperty ;
+    rdfs:label "没收金额" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 confiscate_amount" .
+
+:违法事实 rdf:type owl:DatatypeProperty ;
+    rdfs:label "违法事实" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 illegal_fact" .
+
+:处罚机关 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚机关" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 department" .
+
+:许可证信息 rdf:type owl:DatatypeProperty ;
+    rdfs:label "许可证信息" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 license_info" .
+
+:处罚类型二级分类 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚类型二级分类" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_type2" .
+
+:处罚决定书文号 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚决定书文号" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_number" .
+
+:处罚结果 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚结果" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_result" .
+
+:公示开始日期 rdf:type owl:DatatypeProperty ;
+    rdfs:label "公示开始日期" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 publish_start_date" .
+
+:信息来源链接 rdf:type owl:DatatypeProperty ;
+    rdfs:label "信息来源链接" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 url" .
+
+:工商注册号 rdf:type owl:DatatypeProperty ;
+    rdfs:label "工商注册号" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 register_code" .
+
+:没收违法金额 rdf:type owl:DatatypeProperty ;
+    rdfs:label "没收违法金额" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 confiscate_illegal_amount" .
+
+:处罚依据 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚依据" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_basis" .
+
+:法定代表人 rdf:type owl:DatatypeProperty ;
+    rdfs:label "法定代表人" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 legal_person" .
+
+:处罚事由 rdf:type owl:DatatypeProperty ;
+    rdfs:label "处罚事由" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 punish_cause" .
+
+:备注 rdf:type owl:DatatypeProperty ;
+    rdfs:label "备注" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 remark" .
+
+:违法类型 rdf:type owl:DatatypeProperty ;
+    rdfs:label "违法类型" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 illegal_type" .
+
+:没收非法财物金额 rdf:type owl:DatatypeProperty ;
+    rdfs:label "没收非法财物金额" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 confiscate_illegal_property_amount" .
+
+:被处罚主体名称 rdf:type owl:DatatypeProperty ;
+    rdfs:label "被处罚主体名称" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "自 schema 导入：字段 entity_name" .
+
+:change_item rdf:type owl:DatatypeProperty ;
+    rdfs:label "change_item" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "变更事项名称" .
+
+:is_history rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_history" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> ;
+    rdfs:comment "是否为历史变更记录" .
+
+:before_content rdf:type owl:DatatypeProperty ;
+    rdfs:label "before_content" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "变更前内容" .
+
+:change_date rdf:type owl:DatatypeProperty ;
+    rdfs:label "change_date" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> ;
+    rdfs:comment "变更日期" .
+
+:change_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "change_type" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "变更类型" .
+
+:after_content rdf:type owl:DatatypeProperty ;
+    rdfs:label "after_content" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "变更后内容" .
+
+:key_fingerprint rdf:type owl:DatatypeProperty ;
+    rdfs:label "key_fingerprint" ;
+    rdfs:domain :AgentCredential ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:scopes_granted rdf:type owl:DatatypeProperty ;
+    rdfs:label "scopes_granted" ;
+    rdfs:domain :AgentCredential ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:last_rotated rdf:type owl:DatatypeProperty ;
+    rdfs:label "last_rotated" ;
+    rdfs:domain :AgentCredential ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#date> .
+
+:rotation_interval_days rdf:type owl:DatatypeProperty ;
+    rdfs:label "rotation_interval_days" ;
+    rdfs:domain :AgentCredential ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:credential_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "credential_type" ;
+    rdfs:domain :AgentCredential ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> .
+
+:branch_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "branch_name" ;
+    rdfs:domain :EnterpriseBranch ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "分支机构名称" .
+
+:entity_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "entity_id" ;
+    rdfs:domain :EnterpriseBranch ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "所属企业唯一ID" .
+
+:belong_org rdf:type owl:DatatypeProperty ;
+    rdfs:label "belong_org" ;
+    rdfs:domain :EnterpriseBranch ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "所属机构" .
+
+:rid rdf:type owl:DatatypeProperty ;
+    rdfs:label "rid" ;
+    rdfs:domain :EnterpriseBranch ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "流水号" .
+
+:branch_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "branch_id" ;
+    rdfs:domain :EnterpriseBranch ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "分支机构ID" .
+
+:position rdf:type owl:DatatypeProperty ;
+    rdfs:label "position" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "职位名称" .
+
+:is_history rdf:type owl:DatatypeProperty ;
+    rdfs:label "is_history" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#boolean> ;
+    rdfs:comment "是否为历史主要人员" .
+
+:person_name rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_name" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "人员姓名" .
+
+:name_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "name_type" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "人员类型" .
+
+:sex rdf:type owl:DatatypeProperty ;
+    rdfs:label "sex" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "性别" .
+
+:person_id rdf:type owl:DatatypeProperty ;
+    rdfs:label "person_id" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "人员ID" .
+
+:share_type rdf:type owl:DatatypeProperty ;
+    rdfs:label "share_type" ;
+    rdfs:domain :ShareRatioInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#string> ;
+    rdfs:comment "股份类型" .
+
+:contributed_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "contributed_capital" ;
+    rdfs:domain :ShareRatioInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "实缴金额（万）" .
+
+:subscribed_capital_cny rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital_cny" ;
+    rdfs:domain :ShareRatioInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "认缴金额（万元人民币）" .
+
+:subscribed_capital rdf:type owl:DatatypeProperty ;
+    rdfs:label "subscribed_capital" ;
+    rdfs:domain :ShareRatioInfo ;
+    rdfs:range <http://www.w3.org/2001/XMLSchema#decimal> ;
+    rdfs:comment "认缴金额（万，原币种）" .
+
+:hasBid rdf:type owl:ObjectProperty ;
+    rdfs:label "参与招投标" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :BiddingInfo ;
+    rdfs:comment "企业参与招投标活动" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "affects_participants" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 guarantored_id" .
+
+:initiates_event rdf:type owl:ObjectProperty ;
+    rdfs:label "发起企业融资" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseFundingInfo ;
+    rdfs:comment "企业发起或参与融资事件" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :Participant ;
+    rdfs:comment "企业股东 是 参与者 的子类" .
+
+:initiated_by rdf:type owl:ObjectProperty ;
+    rdfs:label "企业对外投资关联企业" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "对外投资事件由企业发起" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range :Participant ;
+    rdfs:comment "公司董事监事 是 参与者 的子类" .
+
+:initiated_by rdf:type owl:ObjectProperty ;
+    rdfs:label "招投标信息由企业发起" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "招标单位或投标单位为企业" .
+
+:assesses_participant rdf:type owl:ObjectProperty ;
+    rdfs:label "assesses_participant" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:affects_contract rdf:type owl:ObjectProperty ;
+    rdfs:label "担保信息关联合约" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :Contract ;
+    rdfs:comment "担保信息通常与合约相关联" .
+
+:departmentPartOf rdf:type owl:ObjectProperty ;
+    rdfs:label "部门隶属于" ;
+    rdfs:domain :Department ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "元模型定义：Department.belongs_to_enterprise → Enterprise" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "企业网址属于企业" ;
+    rdfs:domain :EnterpriseWebsite ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "官方网址归属于对应企业" .
+
+:governed_by_participant rdf:type owl:ObjectProperty ;
+    rdfs:label "governed_by_participant" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :Participant ;
+    rdfs:comment "自 schema 导入：外键 shareholder_id" .
+
+:teamBelongsToDepartment rdf:type owl:ObjectProperty ;
+    rdfs:label "团队属于部门" ;
+    rdfs:domain :Team ;
+    rdfs:range :Department ;
+    rdfs:comment "元模型定义：Team.belongs_to_department → Department" .
+
+:initiates_event rdf:type owl:ObjectProperty ;
+    rdfs:label "受行政处罚" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :AdministrativePenalty ;
+    rdfs:comment "企业作为被处罚主体，关联行政处罚事件" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "affects_participants" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 guarantored_id" .
+
+:initiates_event rdf:type owl:ObjectProperty ;
+    rdfs:label "发起对外投资" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseOutboundInvestment ;
+    rdfs:comment "企业对外进行投资活动" .
+
+:hasStaff rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有主要人员" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseKeyStaff ;
+    rdfs:comment "企业拥有主要人员（高管、法人等）" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range :Event ;
+    rdfs:comment "行政处罚 是 事件 的子类" .
+
+:位于 rdf:type owl:ObjectProperty ;
+    rdfs:label "位于" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :EnterpriseOutboundInvestment ;
+    rdfs:range :Event ;
+    rdfs:comment "企业对外投资 是 事件 的子类" .
+
+:企业对外融资 rdf:type owl:ObjectProperty ;
+    rdfs:label "企业对外融资" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "行政处罚涉及企业" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "行政处罚针对的企业主体" .
+
+:holdsPercent rdf:type owl:ObjectProperty ;
+    rdfs:label "股东持有股比" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :ShareRatioInfo ;
+    rdfs:comment "股东对应的持股比例信息" .
+
+:assessed_by rdf:type owl:ObjectProperty ;
+    rdfs:label "具有企业规模评估" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseScale ;
+    rdfs:comment "企业被评估为某一规模等级" .
+
+:partOf rdf:type owl:ObjectProperty ;
+    rdfs:label "上级组织" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "元模型定义：Enterprise.parent_enterprise → Enterprise" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "企业邮箱属于企业" ;
+    rdfs:domain :EnterpriseEmail ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "企业邮箱归属于对应企业" .
+
+:hasShareholder rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有股东" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :企业股东 ;
+    rdfs:comment "企业拥有股东关系" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "affects_participants" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 guarantored_id" .
+
+:hasHistoryCapital rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有历史注册资本" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseRegisteredCapitalHistory ;
+    rdfs:comment "企业历史注册资本变更记录" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "担保信息关联企业" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "担保信息中涉及的企业主体（担保方或被担保方）" .
+
+:authenticatedBy rdf:type owl:ObjectProperty ;
+    rdfs:label "认证凭证为" ;
+    rdfs:domain :Agent ;
+    rdfs:range :AgentCredential ;
+    rdfs:comment "元模型定义：Agent.authenticated_by → AgentCredential" .
+
+:parentDepartment rdf:type owl:ObjectProperty ;
+    rdfs:label "上级部门" ;
+    rdfs:domain :Department ;
+    rdfs:range :Department ;
+    rdfs:comment "元模型定义：Department.parent_department → Department" .
+
+:企业的规模分类 rdf:type owl:ObjectProperty ;
+    rdfs:label "企业的规模分类" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:归属组织 rdf:type owl:ObjectProperty ;
+    rdfs:label "归属组织" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:authenticatedBy rdf:type owl:ObjectProperty ;
+    rdfs:label "颁发给" ;
+    rdfs:domain :AgentCredential ;
+    rdfs:range :Agent ;
+    rdfs:comment "元模型定义：AgentCredential.issued_to → Agent" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "企业主要人员属于企业" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "企业主要人员隶属于所在企业" .
+
+:relatedTo rdf:type owl:ObjectProperty ;
+    rdfs:label "企业历史名称关联企业变更记录" ;
+    rdfs:domain :EnterpriseNameHistory ;
+    rdfs:range :EnterpriseChangeRecord ;
+    rdfs:comment "企业更名属于变更记录的一种类型" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range :Event ;
+    rdfs:comment "企业融资信息 是 事件 的子类" .
+
+:based_on_indicator rdf:type owl:ObjectProperty ;
+    rdfs:label "企业规模基于指标" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range :Indicator ;
+    rdfs:comment "企业规模评估基于营收、人员等指标" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "企业微信公众号属于企业" ;
+    rdfs:domain :EnterpriseWechatPublicAccount ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "微信公众号隶属于对应企业" .
+
+:initiated_by rdf:type owl:ObjectProperty ;
+    rdfs:label "initiated_by" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 guarantor_id" .
+
+:relatedTo rdf:type owl:ObjectProperty ;
+    rdfs:label "股比信息关联企业股东" ;
+    rdfs:domain :ShareRatioInfo ;
+    rdfs:range :企业股东 ;
+    rdfs:comment "股比信息描述了股东的持股比例和出资情况" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "分支机构所属企业" ;
+    rdfs:domain :EnterpriseBranch ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "分支机构隶属于母公司企业" .
+
+:triggers_assessment rdf:type owl:ObjectProperty ;
+    rdfs:label "行政处罚触发评估" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range :Assessment ;
+    rdfs:comment "行政处罚事件可能触发对企业的风险评估" .
+
+:belongs_to_enterprise rdf:type owl:ObjectProperty ;
+    rdfs:label "belongs_to_enterprise" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "affects_participants" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :Participant ;
+    rdfs:comment "自 schema 导入：外键 guarantored_id" .
+
+:locatedIn rdf:type owl:ObjectProperty ;
+    rdfs:label "企业地址所在位置" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range :Location ;
+    rdfs:comment "企业地址所在的地理区域" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "董事监事属于企业" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "公司董事、监事隶属于所在企业" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range :Participant ;
+    rdfs:comment "企业高管 是 参与者 的子类" .
+
+:uses_channel rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有企业邮箱" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseEmail ;
+    rdfs:comment "企业拥有对外联系邮箱" .
+
+:occurs_at rdf:type owl:ObjectProperty ;
+    rdfs:label "招投标发生于地区" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range :Location ;
+    rdfs:comment "招投标事件发生的地理区域" .
+
+:governed_by_participant rdf:type owl:ObjectProperty ;
+    rdfs:label "governed_by_participant" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :Participant ;
+    rdfs:comment "自 schema 导入：外键 shareholder_id" .
+
+:uses_channel rdf:type owl:ObjectProperty ;
+    rdfs:label "使用微信公众号" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseWechatPublicAccount ;
+    rdfs:comment "企业使用微信公众号作为对外渠道" .
+
+:uses_channel rdf:type owl:ObjectProperty ;
+    rdfs:label "使用企业网址" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseWebsite ;
+    rdfs:comment "企业拥有并使用官方网址" .
+
+:hasRole rdf:type owl:ObjectProperty ;
+    rdfs:label "企业主要人员担任角色" ;
+    rdfs:domain :EnterpriseKeyStaff ;
+    rdfs:range :Role ;
+    rdfs:comment "企业主要人员（高管等）担任特定职务角色" .
+
+:hasHistoryName rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有历史名称" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseNameHistory ;
+    rdfs:comment "企业曾经使用过的历史名称" .
+
+:hasChange rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有变更记录" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseChangeRecord ;
+    rdfs:comment "企业发生的变更事件记录" .
+
+:hasHistoryLegalPerson rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有历史法人" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseLegalPersonHistory ;
+    rdfs:comment "企业历史上曾任法人的人员记录" .
+
+:subject_to_condition rdf:type owl:ObjectProperty ;
+    rdfs:label "所属行业" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseIndustry ;
+    rdfs:comment "企业所属的行业分类" .
+
+:hasBranch rdf:type owl:ObjectProperty ;
+    rdfs:label "拥有分支机构" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseBranch ;
+    rdfs:comment "企业拥有其下属的分支机构" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "高管属于企业" ;
+    rdfs:domain :CorporateExecutive ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "企业高管隶属于所在企业" .
+
+:supervisedBy rdf:type owl:ObjectProperty ;
+    rdfs:label "受监管于" ;
+    rdfs:domain :Agent ;
+    rdfs:range :Person ;
+    rdfs:comment "元模型定义：Agent.supervised_by → Person" .
+
+:applies_to rdf:type owl:ObjectProperty ;
+    rdfs:label "行业约束企业" ;
+    rdfs:domain :EnterpriseIndustry ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "行业分类规则适用于企业" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :EnterpriseAddress ;
+    rdfs:range :Location ;
+    rdfs:comment "企业地址 是 位置/区域 的子类" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "affects_participants" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :Participant ;
+    rdfs:comment "自 schema 导入：外键 guarantored_id" .
+
+:belongsToOrg rdf:type owl:ObjectProperty ;
+    rdfs:label "belongsToOrg" ;
+    rdfs:domain :CompanyDirectorAndSupervisor ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:actsOnBehalfOf rdf:type owl:ObjectProperty ;
+    rdfs:label "代表行事" ;
+    rdfs:domain :Agent ;
+    rdfs:range :Participant ;
+    rdfs:comment "元模型定义：Agent.delegator → Participant" .
+
+:有管辖权 rdf:type owl:ObjectProperty ;
+    rdfs:label "有管辖权" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :企业 .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :GuaranteeInfo ;
+    rdfs:range :Event ;
+    rdfs:comment "担保信息 是 事件 的子类" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range :Event ;
+    rdfs:comment "招投标信息 是 事件 的子类" .
+
+:对外招投标信息 rdf:type owl:ObjectProperty ;
+    rdfs:label "对外招投标信息" ;
+    rdfs:domain :BiddingInfo ;
+    rdfs:range :企业 ;
+    rdfs:comment "自 schema 导入：外键 entity_id" .
+
+:investsIn rdf:type owl:ObjectProperty ;
+    rdfs:label "股东投资企业" ;
+    rdfs:domain :企业股东 ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "股东向企业出资，持有一定股比" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range :Assessment ;
+    rdfs:comment "企业规模 是 评估/研判 的子类" .
+
+:located_at rdf:type owl:ObjectProperty ;
+    rdfs:label "位于地址" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range :EnterpriseAddress ;
+    rdfs:comment "企业的注册/经营地址" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "affects_participants" ;
+    rdfs:domain :AdministrativePenalty ;
+    rdfs:range :Participant ;
+    rdfs:comment "自 schema 导入：外键 guarantored_id" .
+
+:hasRole rdf:type owl:ObjectProperty ;
+    rdfs:label "企业历史法人担任角色" ;
+    rdfs:domain :EnterpriseLegalPersonHistory ;
+    rdfs:range :Role ;
+    rdfs:comment "历史法人曾担任法定代表人角色" .
+
+:subClassOf rdf:type owl:ObjectProperty ;
+    rdfs:label "是...的子类" ;
+    rdfs:domain :企业 ;
+    rdfs:range :Participant ;
+    rdfs:comment "企业 是 参与者 的子类" .
+
+:governed_by_condition rdf:type owl:ObjectProperty ;
+    rdfs:label "governed_by_condition" ;
+    rdfs:domain :EnterpriseScale ;
+    rdfs:range :Condition ;
+    rdfs:comment "自 schema 导入：外键 tag_id" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "企业变更记录关联企业" ;
+    rdfs:domain :EnterpriseChangeRecord ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "变更记录记录了企业的变化事项" .
+
+:relatedTo rdf:type owl:ObjectProperty ;
+    rdfs:label "历史注册资本关联企业变更记录" ;
+    rdfs:domain :EnterpriseRegisteredCapitalHistory ;
+    rdfs:range :EnterpriseChangeRecord ;
+    rdfs:comment "注册资本变更是企业变更记录的一种类型" .
+
+:inheritsRole rdf:type owl:ObjectProperty ;
+    rdfs:label "继承角色" ;
+    rdfs:domain :Role ;
+    rdfs:range :Role ;
+    rdfs:comment "元模型定义：Role.parent_role → Role" .
+
+:affects_participants rdf:type owl:ObjectProperty ;
+    rdfs:label "企业融资信息关联企业" ;
+    rdfs:domain :EnterpriseFundingInfo ;
+    rdfs:range :Enterprise ;
+    rdfs:comment "融资事件涉及的企业主体" .
+
+:企业对外投资 rdf:type owl:ObjectProperty ;
+    rdfs:label "企业对外投资" ;
+    rdfs:domain :企业 ;
+    rdfs:range :EnterpriseOutboundInvestment .
