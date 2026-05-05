@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 from typing import Any
 
+from .httpx_provider import HttpxProvider
 from .openai_provider import OpenAIProvider
 from .provider import (
     ClarifyOption,
@@ -24,6 +25,7 @@ from .stubs import AnthropicProvider, DeepSeekProvider, TongyiProvider
 
 _REGISTRY: dict[str, Any] = {
     "openai": OpenAIProvider,
+    "httpx": HttpxProvider,  # httpx 直接调用，绕过代理问题
     "anthropic": AnthropicProvider,
     "tongyi": TongyiProvider,
     "deepseek": DeepSeekProvider,
@@ -49,20 +51,29 @@ def make_provider_from_env(env: dict[str, str] | None = None) -> LLMProvider:
             f"unknown LLM_PROVIDER={name!r}; valid: {sorted(_REGISTRY)}"
         )
 
-    if name == "openai":
+    if name in ("openai", "httpx"):
         api_key = e.get("OPENAI_API_KEY")
         if not api_key:
             raise LLMNotConfiguredError(
-                "OPENAI_API_KEY env not set; required when LLM_PROVIDER=openai"
+                "OPENAI_API_KEY env not set; required when LLM_PROVIDER=openai|httpx"
             )
         # 第三方 OpenAI 兼容聚合 API 通过 OPENAI_BASE_URL 切换 endpoint
         # 例：https://www.cfjwlpro.com/v1 — 不设则走官方 https://api.openai.com/v1
-        base_url = e.get("OPENAI_BASE_URL")
+        base_url = e.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
 
-        # 延迟 import 避免测试环境无 openai 包时整个模块崩
+        if name == "httpx":
+            # httpx provider: 直接使用 httpx 绕过代理问题
+            return HttpxProvider(api_key=api_key, base_url=base_url, model=model)
+
+        # openai provider: 使用官方 AsyncOpenAI
         from openai import AsyncOpenAI
+        import httpx
 
-        client_kwargs: dict[str, Any] = {"api_key": api_key}
+        http_client = httpx.AsyncClient(trust_env=False, timeout=120.0)
+        client_kwargs: dict[str, Any] = {
+            "api_key": api_key,
+            "http_client": http_client,
+        }
         if base_url:
             client_kwargs["base_url"] = base_url
 
@@ -81,6 +92,7 @@ __all__ = [
     "DeepSeekProvider",
     "Example",
     "GenerationResult",
+    "HttpxProvider",
     "LLMError",
     "LLMNotConfiguredError",
     "LLMProvider",

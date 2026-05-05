@@ -284,8 +284,8 @@ def test_factory_passes_base_url_to_client() -> None:
     assert captured["base_url"] == "https://www.cfjwlpro.com/v1"
 
 
-def test_factory_omits_base_url_when_unset() -> None:
-    """不设 OPENAI_BASE_URL 时不应给 AsyncOpenAI 传 base_url=None（让 SDK 走默认）。"""
+def test_factory_default_base_url_is_openai_official() -> None:
+    """不设 OPENAI_BASE_URL 时 factory 用官方 endpoint 兜底。"""
     import openai
 
     captured: dict[str, object] = {}
@@ -305,7 +305,20 @@ def test_factory_omits_base_url_when_unset() -> None:
         openai.AsyncOpenAI.__init__ = real_ctor  # type: ignore[method-assign]
 
     assert captured["api_key"] == "sk-fake"
-    assert "base_url" not in captured
+    assert captured["base_url"] == "https://api.openai.com/v1"
+
+
+def test_factory_httpx_provider_constructed() -> None:
+    """LLM_PROVIDER=httpx 应直接 new HttpxProvider；不走 AsyncOpenAI。"""
+    from alita_sense.llm.httpx_provider import HttpxProvider
+    p = make_provider_from_env({
+        "LLM_PROVIDER": "httpx",
+        "OPENAI_API_KEY": "sk-fake",
+        "OPENAI_BASE_URL": "https://www.cfjwlpro.com/v1",
+        "LLM_MODEL": "gpt-5.4",
+    })
+    assert isinstance(p, HttpxProvider)
+    assert p.model == "gpt-5.4"
 
 
 # ============================================================================
