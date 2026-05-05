@@ -63,6 +63,16 @@ def real_fewshot():  # type: ignore[no-untyped-def]
     return FewShotLibrary.from_dir(EXAMPLES_DIR)
 
 
+@pytest.fixture(scope="session")
+def real_obac_library():  # type: ignore[no-untyped-def]
+    """加载用户提供的 OBAC YAML（实测 62 条 predicate_functions）。"""
+    obac_path = PROJECT_ROOT / "tests" / "obac_predicate_functions_builtin_v3.yaml"
+    if not obac_path.exists():
+        pytest.skip(f"OBAC YAML not at {obac_path}")
+    from alita_sense.obac.yaml_loader import load_obac_library
+    return load_obac_library(obac_path)
+
+
 # ============================================================================
 # 合成 TBox 工厂
 # ============================================================================
