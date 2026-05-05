@@ -7,6 +7,12 @@ import re
 import time
 from typing import Any, Sequence
 
+from ..sparql.prompt_template import (
+    SPARQL_SYSTEM_PROMPT,
+    build_clarify_system_prompt,
+    build_clarify_user_prompt,
+    build_sparql_user_prompt,
+)
 from .provider import (
     ClarifyOption,
     Example,
@@ -14,40 +20,6 @@ from .provider import (
     LLMResponseError,
     LLMUsage,
 )
-
-# ============================================================================
-# Prompt 模板（v1 简洁版；M1.13 SPARQL Generator 会进一步包装 schema/few-shot）
-# ============================================================================
-
-_SPARQL_SYSTEM = """\
-You are an expert in OWL 2 QL ontologies and SPARQL 1.1.
-Generate a single SPARQL query that answers the user's question.
-
-Rules:
-- Output ONLY the SPARQL query, wrapped in a single ```sparql code block. No prose, no commentary.
-- Use the IRIs from the provided ontology schema verbatim. Do not invent properties.
-- Prefer SELECT queries; only use ASK if the user asks a yes/no question.
-- For "类层级"展开（如 'VIP customers'），rely on subClassOf reasoning if the schema marks
-  a class as a parent — write the parent class IRI; Ontop will expand subclasses.
-- Don't add ORDER BY / LIMIT unless the user implies it.
-"""
-
-_CLARIFY_SYSTEM = """\
-You are a clarification assistant for a Chinese-language ontology-based data query agent.
-The user's question is ambiguous in some way (specified in the input).
-Generate up to {max_options} candidate interpretations as clarification options.
-
-Output ONLY a JSON array of objects. No prose. Example:
-[
-  {{"label": "按注册资本排序的前 10 家", "rationale": "用户问头部公司，未指定口径", "canonical_term": "registered_capital"}},
-  ...
-]
-
-Each object has:
-  - label: 12-30 字的简短中文描述（用户点选时看到的）
-  - rationale: 选这个口径的理由（可选）
-  - canonical_term: 对应的本体术语 IRI 局部名（可选）
-"""
 
 
 # ============================================================================
@@ -78,13 +50,13 @@ class OpenAIProvider:
         schema: str,
         examples: Sequence[Example],
     ) -> GenerationResult:
-        prompt = _build_sparql_user_prompt(question, schema, examples)
+        prompt = build_sparql_user_prompt(question, schema, examples)
         t0 = time.perf_counter()
         try:
             resp = await self._client.chat.completions.create(
                 model=self.model,
                 messages=[
-                    {"role": "system", "content": _SPARQL_SYSTEM},
+                    {"role": "system", "content": SPARQL_SYSTEM_PROMPT},
                     {"role": "user", "content": prompt},
                 ],
                 temperature=0.1,
@@ -112,12 +84,8 @@ class OpenAIProvider:
         ambiguity: str,
         max_options: int = 3,
     ) -> Sequence[ClarifyOption]:
-        system = _CLARIFY_SYSTEM.format(max_options=max_options)
-        user_prompt = (
-            f"用户问题：{question}\n"
-            f"歧义类型：{ambiguity}\n"
-            f"请生成最多 {max_options} 个澄清选项。"
-        )
+        system = build_clarify_system_prompt(max_options)
+        user_prompt = build_clarify_user_prompt(question, ambiguity, max_options)
 
         try:
             resp = await self._client.chat.completions.create(
@@ -150,24 +118,6 @@ class OpenAIProvider:
 # ============================================================================
 # 工具函数
 # ============================================================================
-
-def _build_sparql_user_prompt(
-    question: str,
-    schema: str,
-    examples: Sequence[Example],
-) -> str:
-    """组装 SPARQL 生成的 user prompt（schema + few-shot + question）。"""
-    parts: list[str] = []
-    if schema:
-        parts.append("# Ontology Schema (compact)\n" + schema)
-    if examples:
-        parts.append("# Few-shot Examples")
-        for i, ex in enumerate(examples, 1):
-            note = f" — {ex.note}" if ex.note else ""
-            parts.append(f"## Example {i}{note}\nQ: {ex.question}\nA:\n```sparql\n{ex.sparql}\n```")
-    parts.append(f"# User Question\n{question}\n\nNow generate the SPARQL:")
-    return "\n\n".join(parts)
-
 
 _SPARQL_FENCE_RE = re.compile(
     r"```(?:sparql)?\s*\n?(.*?)\n?```",
