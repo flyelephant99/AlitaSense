@@ -1,0 +1,32 @@
+# =============================================================================
+# AlitaSense · Ontop mapping 同步片段 (M1.08)
+# =============================================================================
+# 由 root Makefile include；负责把 tests/ drop zone 里的 TBox 复制到
+# ontology/tbox/ + 把 mapping.obda 暴露给 Ontop 容器（已通过 docker-compose
+# volume 直接挂载，本片段是 v2 切换部署形态后的桥接占位）。
+# =============================================================================
+
+ONTOP_DIR     := apps/ontop
+TBOX_SRC      := tests/蓝象工商数据0503.ttl
+TBOX_DST      := ontology/tbox/lanxiang_business_0503.ttl
+OBAC_YAML_SRC := tests/obac_predicate_functions_builtin_v3.yaml
+OBAC_YAML_DST := ontology/obac/obac_predicate_functions_builtin_v3.yaml
+MAPPING_OBDA  := $(ONTOP_DIR)/mapping.obda
+
+.PHONY: ontop-sync ontop-show ontop-validate
+
+# 拷 TBox + OBAC YAML 到 production 路径
+ontop-sync:
+	@mkdir -p ontology/tbox ontology/obac ontology/mappings
+	@cp -v "$(TBOX_SRC)" "$(TBOX_DST)" 2>/dev/null || echo "  ! TBox source missing"
+	@cp -v "$(OBAC_YAML_SRC)" "$(OBAC_YAML_DST)" 2>/dev/null || echo "  ! OBAC YAML source missing"
+	@echo "  ✓ ontology/ 同步完成；mapping.obda 已通过 docker volume 挂载，无需复制"
+
+# 展示 mapping 摘要
+ontop-show:
+	@echo "Mapping file: $(MAPPING_OBDA)"
+	@grep -E "^mappingId" "$(MAPPING_OBDA)" | sed 's/mappingId/  •/'
+
+# 静态校验 mapping IRI 是否在 TBox 词汇内
+ontop-validate:
+	cd apps/agent && PYTHONPATH=src python3 scripts/verify_mapping.py

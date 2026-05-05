@@ -1,5 +1,8 @@
 .PHONY: help install lint test demo dev-agent dev-web sync-ontology clean
 
+# Ontop mapping 片段（M1.08）
+include apps/ontop/Makefile-syncmappings
+
 # 默认目标
 help:
 	@echo "AlitaSense — 命令速览"

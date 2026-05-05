@@ -1,0 +1,50 @@
+#
+# AlitaSense · 工商域 R2RML 映射
+# ============================================================================
+# v1 主映射使用 Ontop 原生 OBDA 格式（更紧凑），位于：
+#   apps/ontop/mapping.obda
+#
+# 本文件作为 W3C R2RML 形式的占位 / 后续 v2 标准化使用。spec §11.5 + tasks.md
+# M1.08 同时声明了两个路径，但 v1 production 链路只读 OBDA（docker-compose
+# 已通过 ONTOP_MAPPING_FILE 指向 mapping.obda）。
+#
+# 何时需要把它转为完整 R2RML：
+#   • 切换到非 Ontop 的 OBDA 引擎（如 Mastro、Morph-RDB）
+#   • 第三方做 R2RML 一致性审计
+#   • W3C 合规要求
+# 目前 v1 prototype 不需要。
+# ============================================================================
+
+@prefix rr:    <http://www.w3.org/ns/r2rml#> .
+@prefix :      <http://ontofly.dev/ontology/> .
+@prefix data:  <http://lanxiang.com/data/> .
+@prefix xsd:   <http://www.w3.org/2001/XMLSchema#> .
+@prefix rdf:   <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:  <http://www.w3.org/2000/01/rdf-schema#> .
+
+# ─── 1. Enterprise 主表 ───
+<#EnterpriseMap> a rr:TriplesMap ;
+    rr:logicalTable [ rr:tableName "t_enterprise_basic" ] ;
+    rr:subjectMap [
+        rr:template "http://lanxiang.com/data/enterprise/{id}" ;
+        rr:class :Enterprise
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate :entity_name ;
+        rr:objectMap [ rr:column "name" ; rr:datatype xsd:string ]
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate :credit_code ;
+        rr:objectMap [ rr:column "credit_code" ; rr:datatype xsd:string ]
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate :business_scope ;
+        rr:objectMap [ rr:column "business_scope" ; rr:datatype xsd:string ]
+    ] ;
+    rr:predicateObjectMap [
+        rr:predicate :actual_capital ;
+        rr:objectMap [ rr:column "paid_in_capital" ; rr:datatype xsd:decimal ]
+    ] .
+
+# ─── 完整 mapping 见 apps/ontop/mapping.obda ───
+# 本文件仅保留 Enterprise 主表 1 个 R2RML 样例作为格式标准化参考。
