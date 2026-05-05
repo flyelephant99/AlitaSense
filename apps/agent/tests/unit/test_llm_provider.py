@@ -257,6 +257,57 @@ def test_factory_default_is_openai() -> None:
         make_provider_from_env({})
 
 
+def test_factory_passes_base_url_to_client() -> None:
+    """OPENAI_BASE_URL 应当透传给 AsyncOpenAI client（第三方聚合 API）。"""
+    import openai
+
+    captured: dict[str, object] = {}
+    real_ctor = openai.AsyncOpenAI.__init__
+
+    def fake_init(self, **kwargs):  # type: ignore[no-untyped-def]
+        captured.update(kwargs)
+        # 不真初始化网络客户端
+        self.api_key = kwargs.get("api_key")
+
+    openai.AsyncOpenAI.__init__ = fake_init  # type: ignore[method-assign]
+    try:
+        make_provider_from_env({
+            "LLM_PROVIDER": "openai",
+            "OPENAI_API_KEY": "sk-fake",
+            "OPENAI_BASE_URL": "https://www.cfjwlpro.com/v1",
+            "LLM_MODEL": "gpt-5.4",
+        })
+    finally:
+        openai.AsyncOpenAI.__init__ = real_ctor  # type: ignore[method-assign]
+
+    assert captured["api_key"] == "sk-fake"
+    assert captured["base_url"] == "https://www.cfjwlpro.com/v1"
+
+
+def test_factory_omits_base_url_when_unset() -> None:
+    """不设 OPENAI_BASE_URL 时不应给 AsyncOpenAI 传 base_url=None（让 SDK 走默认）。"""
+    import openai
+
+    captured: dict[str, object] = {}
+    real_ctor = openai.AsyncOpenAI.__init__
+
+    def fake_init(self, **kwargs):  # type: ignore[no-untyped-def]
+        captured.update(kwargs)
+        self.api_key = kwargs.get("api_key")
+
+    openai.AsyncOpenAI.__init__ = fake_init  # type: ignore[method-assign]
+    try:
+        make_provider_from_env({
+            "LLM_PROVIDER": "openai",
+            "OPENAI_API_KEY": "sk-fake",
+        })
+    finally:
+        openai.AsyncOpenAI.__init__ = real_ctor  # type: ignore[method-assign]
+
+    assert captured["api_key"] == "sk-fake"
+    assert "base_url" not in captured
+
+
 # ============================================================================
 # 异常层次
 # ============================================================================

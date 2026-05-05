@@ -55,11 +55,19 @@ def make_provider_from_env(env: dict[str, str] | None = None) -> LLMProvider:
             raise LLMNotConfiguredError(
                 "OPENAI_API_KEY env not set; required when LLM_PROVIDER=openai"
             )
+        # 第三方 OpenAI 兼容聚合 API 通过 OPENAI_BASE_URL 切换 endpoint
+        # 例：https://www.cfjwlpro.com/v1 — 不设则走官方 https://api.openai.com/v1
+        base_url = e.get("OPENAI_BASE_URL")
+
         # 延迟 import 避免测试环境无 openai 包时整个模块崩
         from openai import AsyncOpenAI
 
+        client_kwargs: dict[str, Any] = {"api_key": api_key}
+        if base_url:
+            client_kwargs["base_url"] = base_url
+
         return OpenAIProvider(
-            client=AsyncOpenAI(api_key=api_key),
+            client=AsyncOpenAI(**client_kwargs),
             model=model,
         )
 

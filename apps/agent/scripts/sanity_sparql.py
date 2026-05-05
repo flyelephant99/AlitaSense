@@ -56,8 +56,10 @@ async def main() -> int:
         print(f"{RED}✗{RESET} OPENAI_API_KEY not set; aborting.")
         return 1
 
+    base_url = os.environ.get("OPENAI_BASE_URL") or "(OpenAI 官方默认)"
     print(f"  {DIM}provider: {os.environ.get('LLM_PROVIDER', 'openai')} · "
-          f"model: {os.environ.get('LLM_MODEL', 'gpt-5.4')}{RESET}\n")
+          f"model: {os.environ.get('LLM_MODEL', 'gpt-5.4')} · "
+          f"base_url: {base_url}{RESET}\n")
 
     print(f"{DIM}→ loading TBox + few-shot library...{RESET}")
     tbox = load_tbox(TBOX_PATH)
