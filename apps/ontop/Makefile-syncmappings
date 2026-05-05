@@ -13,7 +13,7 @@ OBAC_YAML_SRC := tests/obac_predicate_functions_builtin_v3.yaml
 OBAC_YAML_DST := ontology/obac/obac_predicate_functions_builtin_v3.yaml
 MAPPING_OBDA  := $(ONTOP_DIR)/mapping.obda
 
-.PHONY: ontop-sync ontop-show ontop-validate
+.PHONY: ontop-sync ontop-show ontop-validate ontop-config-check ontop-smoke
 
 # 拷 TBox + OBAC YAML 到 production 路径
 ontop-sync:
@@ -30,3 +30,11 @@ ontop-show:
 # 静态校验 mapping IRI 是否在 TBox 词汇内
 ontop-validate:
 	cd apps/agent && PYTHONPATH=src python3 scripts/verify_mapping.py
+
+# 静态校验 Ontop 启动配置（不需 docker 运行）
+ontop-config-check:
+	cd apps/agent && PYTHONPATH=src python3 scripts/verify_ontop_config.py
+
+# 活体烟雾测试 — docker compose up 后跑
+ontop-smoke:
+	bash apps/agent/scripts/smoke_ontop.sh
