@@ -82,6 +82,29 @@ class ErrorResponse(BaseModel):
     detail: dict[str, Any] | None = None
 
 
+# ============================================================================
+# /users · M2.12
+# ============================================================================
+
+class UserDTO(BaseModel):
+    """单个用户对外暴露字段（不含 scope 配置细节）。"""
+
+    username: str
+    display_name: str
+    initial: str
+    description: str
+    role: str
+    is_default: bool
+
+
+class UsersResponse(BaseModel):
+    users: list[UserDTO]
+    default_username: str
+    current_user: str | None = Field(
+        None, description="请求 X-AlitaSense-User 解析后的当前用户；无 header 则等于 default_username"
+    )
+
+
 __all__ = [
     "ChatRequest",
     "ChainStepDTO",
@@ -89,4 +112,6 @@ __all__ = [
     "ErrorResponse",
     "HealthResponse",
     "LLMUsageDTO",
+    "UserDTO",
+    "UsersResponse",
 ]

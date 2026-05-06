@@ -1,17 +1,15 @@
-"""FastAPI app · M1.16 · /chat + /health。
+"""FastAPI app · M1.16 + M2.12 · /chat /health /users。
 
 启动时 lifespan 装载：
-  • TBox (M1.06)
-  • Schema summary (M1.11)
-  • Few-shot library (M1.12)
-  • LLMProvider (M1.10)
-  • SPARQLGenerator (M1.13)
-  • OntopClient (M1.15)
-  • QueryPipeline (M1.15)
+  • TBox (M1.06) + Schema summary (M1.11) + Few-shot library (M1.12)
+  • LLMProvider (M1.10) + SPARQLGenerator (M1.13)
+  • OntopClient (M1.15) + QueryPipeline (M1.15)
+  • OBAC 启用：UserStore (M2.10) + OBACLibrary (M2.06) — 找得到则装载
 
 关闭时释放 httpx 连接池。
 
 异常映射：PipelineError 子类 .http_status → HTTP 响应码（M1.15 设计）。
+HTTP 头：X-AlitaSense-User（M2.12）→ pipeline.query(username=...)。
 """
 
 from __future__ import annotations
@@ -22,12 +20,13 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any, AsyncIterator
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
 from .. import __version__
 from ..llm import LLMNotConfiguredError, make_provider_from_env
 from ..llm.fewshot import FewShotLibrary
+from ..obac.yaml_loader import load_obac_library
 from ..ontology.loader import load_tbox
 from ..ontology.summarizer import summarize_tbox
 from ..ontop_client.client import OntopClient, OntopError
@@ -37,6 +36,8 @@ from ..pipeline.query import (
     QueryPipeline,
 )
 from ..sparql.generator import SPARQLGenerator
+from ..users.store import UserStore
+from .auth import HEADER_NAME, AuthError
 from .schemas import (
     ChainStepDTO,
     ChatRequest,
@@ -44,6 +45,8 @@ from .schemas import (
     ErrorResponse,
     HealthResponse,
     LLMUsageDTO,
+    UserDTO,
+    UsersResponse,
 )
 
 logger = logging.getLogger(__name__)
@@ -66,6 +69,8 @@ def _project_root() -> Path:
 TBOX_PATH_ENV = os.environ.get("TBOX_PATH")
 EXAMPLES_DIR_ENV = os.environ.get("FEWSHOT_DIR")
 ONTOP_URL_ENV = os.environ.get("ONTOP_URL", "http://localhost:8080/sparql")
+OBAC_YAML_ENV = os.environ.get("OBAC_YAML")
+USERS_YAML_ENV = os.environ.get("USERS_YAML")
 
 
 def _default_tbox_path() -> Path:
@@ -78,6 +83,22 @@ def _default_examples_dir() -> Path:
     if EXAMPLES_DIR_ENV:
         return Path(EXAMPLES_DIR_ENV)
     return _project_root() / "ontology" / "examples" / "business"
+
+
+def _default_obac_yaml_path() -> Path:
+    if OBAC_YAML_ENV:
+        return Path(OBAC_YAML_ENV)
+    return _project_root() / "tests" / "obac_predicate_functions_builtin_v3.yaml"
+
+
+def _default_users_yaml_path() -> Path:
+    if USERS_YAML_ENV:
+        return Path(USERS_YAML_ENV)
+    # 容器内：/app/users.yaml；本机：apps/agent/users.yaml
+    here_users = Path(__file__).resolve().parents[3] / "users.yaml"
+    if here_users.exists():
+        return here_users
+    return Path("/app/users.yaml")
 
 
 # ============================================================================
@@ -118,19 +139,38 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         state.ontop = OntopClient(ONTOP_URL_ENV)
 
+        # OBAC + UserStore（M2.06 / M2.10） — 找得到则启用
+        obac_path = _default_obac_yaml_path()
+        users_path = _default_users_yaml_path()
+        try:
+            if obac_path.exists():
+                logger.info("loading OBAC library: %s", obac_path)
+                state.obac_library = load_obac_library(obac_path)
+            if users_path.exists():
+                logger.info("loading user store: %s", users_path)
+                state.user_store = UserStore.from_yaml(users_path)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("OBAC/users load failed (skipping): %s", e)
+
+        obac_on = state.obac_library is not None and state.user_store is not None
+
         if state.generator is not None:
             state.pipeline = QueryPipeline(
                 generator=state.generator,
                 tbox=state.tbox,
                 ontop=state.ontop,
+                user_store=state.user_store if obac_on else None,
+                obac_library=state.obac_library if obac_on else None,
             )
 
         app.state.alita = state
         logger.info(
-            "boot complete: %dC / %d examples / llm=%s",
+            "boot complete: %dC / %d examples / llm=%s / obac=%s / users=%d",
             len(state.tbox.classes),
             len(state.library),
             state.llm_status,
+            "on" if obac_on else "off",
+            len(state.user_store) if state.user_store else 0,
         )
         yield
     finally:
@@ -146,6 +186,8 @@ class AppState:
     schema: str = ""
     library: FewShotLibrary | None = None
     provider: Any = None
+    obac_library: Any = None
+    user_store: UserStore | None = None
     generator: SPARQLGenerator | None = None
     ontop: OntopClient | None = None
     pipeline: QueryPipeline | None = None
@@ -192,6 +234,7 @@ def create_app() -> FastAPI:
         "/chat",
         response_model=ChatResponse,
         responses={
+            401: {"model": ErrorResponse, "description": "X-AlitaSense-User 未知"},
             422: {"model": ErrorResponse, "description": "SPARQL 生成或校验失败"},
             502: {"model": ErrorResponse, "description": "Ontop / DB 执行失败"},
             503: {"model": ErrorResponse, "description": "Pipeline 未就绪"},
@@ -200,11 +243,19 @@ def create_app() -> FastAPI:
     async def chat(
         req: ChatRequest,
         pipeline: QueryPipeline = Depends(get_pipeline),
+        x_alitasense_user: str | None = Header(None, alias=HEADER_NAME),
+        state: AppState = Depends(get_state),
     ) -> ChatResponse:
+        # 提前校验 username（OBAC 启用且传了 header 时）— 给 401 而非 422
+        if x_alitasense_user and state.user_store is not None:
+            if x_alitasense_user not in state.user_store:
+                raise AuthError(f"unknown user: {x_alitasense_user!r}")
+
         result: PipelineResult = await pipeline.query(
             req.question,
             intent_hint=req.intent_hint,
             few_shot_k=req.few_shot_k,
+            username=x_alitasense_user,
         )
         return ChatResponse(
             question=result.question,
@@ -231,6 +282,45 @@ def create_app() -> FastAPI:
                 model=result.llm_usage.model,
                 elapsed_ms=result.llm_usage.elapsed_ms,
             ),
+        )
+
+    # ---- /users (M2.12) ----
+    @app.get(
+        "/users",
+        response_model=UsersResponse,
+        responses={
+            503: {"model": ErrorResponse, "description": "User store 未配置"},
+        },
+    )
+    async def list_users(
+        state: AppState = Depends(get_state),
+        x_alitasense_user: str | None = Header(None, alias=HEADER_NAME),
+    ) -> UsersResponse:
+        if state.user_store is None:
+            raise PipelineNotReadyError("user_store 未配置")
+
+        store = state.user_store
+        # 解析当前用户（缺 header 用 default）
+        current = store.default_username
+        if x_alitasense_user:
+            if x_alitasense_user not in store:
+                raise AuthError(f"unknown user: {x_alitasense_user!r}")
+            current = x_alitasense_user
+
+        return UsersResponse(
+            users=[
+                UserDTO(
+                    username=u.username,
+                    display_name=u.display_name,
+                    initial=u.initial,
+                    description=u.description,
+                    role=u.role,
+                    is_default=(u.username == store.default_username),
+                )
+                for u in store
+            ],
+            default_username=store.default_username,
+            current_user=current,
         )
 
     # ---- /health ----
@@ -291,6 +381,17 @@ def create_app() -> FastAPI:
             content=ErrorResponse(
                 error=str(exc),
                 kind="PipelineNotReadyError",
+            ).model_dump(),
+        )
+
+    # AuthError 是 HTTPException 子类；FastAPI 默认会处理，这里显式给统一格式
+    @app.exception_handler(AuthError)
+    async def _auth_error_handler(_req: Request, exc: AuthError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content=ErrorResponse(
+                error=str(exc.detail),
+                kind="AuthError",
             ).model_dump(),
         )
 
