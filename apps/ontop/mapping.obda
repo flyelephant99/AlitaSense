@@ -163,6 +163,15 @@ source      SELECT id, guarantor_enterprise_id AS guarantor_id FROM t_guarantee
 ;; OWL 声明见 ontology/derived/derived_properties_v1.ttl
 ;; =============================================================================
 
+;; --- DEMO · Enterprise → createdBy → Agent ---
+;; v1 spec §11.4.2: 真实 OBAC 用 t_enterprise.created_by 字段；当前 seed 没有该字段，
+;; demo 用 v_belongs_to_org 派生：用户所属企业被视为 createdBy 该用户，命中 canView 规则。
+;; 真实部署应改为 SELECT id, created_by_username FROM t_enterprise_basic。
+mappingId   Demo-Enterprise-CreatedBy
+target      data:enterprise/{enterprise_id} <http://lanxiang.com/obac/ontology/v1#createdBy>
+                                            data:agent/{username} .
+source      SELECT username, enterprise_id FROM v_belongs_to_org
+
 ;; --- v_role_closure → :inheritsRoleTransitively ---
 mappingId   Derived-RoleClosure
 target      data:role/{role_id} :inheritsRoleTransitively data:role/{inherits_role_id} ;
