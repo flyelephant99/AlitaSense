@@ -1,0 +1,54 @@
+# =============================================================================
+# AlitaSense · 硬编码用户表 · M2.10
+# =============================================================================
+# v1 简化：用 YAML 配置 3 个用户（spec §6.5 决议）。
+# 真实部署用集中身份服务 / OBAC 后端时从数据库 load。
+# scope.mode:
+#   all_predicates  — 所有 TBox 属性都允许（admin 类）
+#   deny_list       — 仅列出禁止的属性 IRI（普通用户用）
+#   allow_list      — 仅列出允许的属性 IRI（v1 不实装）
+# =============================================================================
+
+users:
+  - username: user_admin
+    display_name: 系统管理员
+    initial: 管
+    description: 系统管理员，拥有所有数据完整访问权
+    role: SystemAdmin
+    role_iri: http://lanxiang.com/obac/role/SystemAdmin
+    agent_iri: http://lanxiang.com/data/agent/user_admin
+    scope:
+      mode: all_predicates
+
+  - username: user_finance
+    display_name: 财务查看
+    initial: 财
+    description: 财务查看权限。注册资本与实收资金等敏感数值字段脱敏
+    role: FinanceViewer
+    role_iri: http://lanxiang.com/obac/role/FinanceViewer
+    agent_iri: http://lanxiang.com/data/agent/user_finance
+    scope:
+      mode: deny_list
+      denied_predicates:
+        # :EnterpriseRegisteredCapitalHistory.regist_capital
+        - http://ontofly.dev/ontology/regist_capital
+        # :Enterprise.actual_capital
+        - http://ontofly.dev/ontology/actual_capital
+
+  - username: user_legal
+    display_name: 法务审计
+    initial: 法
+    description: 法务/合规审计权限。招投标金额等敏感金额字段脱敏
+    role: LegalAuditor
+    role_iri: http://lanxiang.com/obac/role/LegalAuditor
+    agent_iri: http://lanxiang.com/data/agent/user_legal
+    scope:
+      mode: deny_list
+      denied_predicates:
+        # :BiddingInfo.project_bid_money
+        - http://ontofly.dev/ontology/project_bid_money
+        # :EnterpriseFundingInfo.after_invest_valuation
+        - http://ontofly.dev/ontology/after_invest_valuation
+
+# 默认用户：未带 X-AlitaSense-User header 时使用
+default_username: user_admin

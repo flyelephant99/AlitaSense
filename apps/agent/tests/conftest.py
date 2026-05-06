@@ -73,6 +73,16 @@ def real_obac_library():  # type: ignore[no-untyped-def]
     return load_obac_library(obac_path)
 
 
+@pytest.fixture(scope="session")
+def real_user_store():  # type: ignore[no-untyped-def]
+    """加载 apps/agent/users.yaml（M2.10 硬编码 3 用户）。"""
+    users_path = PROJECT_ROOT / "apps" / "agent" / "users.yaml"
+    if not users_path.exists():
+        pytest.skip(f"users.yaml not at {users_path}")
+    from alita_sense.users.store import UserStore
+    return UserStore.from_yaml(users_path)
+
+
 # ============================================================================
 # 合成 TBox 工厂
 # ============================================================================
