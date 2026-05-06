@@ -48,7 +48,7 @@ docker compose up -d
 # Agent 后端开发
 cd apps/agent
 uv sync
-uv run uvicorn alita_sense.main:app --reload --port 8000
+uv run uvicorn alita_sense.main:app --reload --port 8800
 
 # 前端开发
 cd apps/web

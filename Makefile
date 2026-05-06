@@ -12,7 +12,7 @@ help:
 	@echo "  make lint             - Ruff + mypy + ESLint"
 	@echo "  make test             - pytest + vitest"
 	@echo "  make demo             - docker compose up -d --wait"
-	@echo "  make dev-agent        - 后端开发 (uvicorn :8000)"
+	@echo "  make dev-agent        - 后端开发 (uvicorn :8800)"
 	@echo "  make dev-web          - 前端开发 (next :3030)"
 	@echo "  make verify-inputs    - 验证 TBox + OBAC YAML 可解析"
 	@echo "  make clean            - 清理 __pycache__ / .next 等"
@@ -40,12 +40,12 @@ test-golden:
 demo:
 	docker compose up -d --wait
 	@echo ""
-	@echo "  ✓ Agent  → http://localhost:8000/docs"
+	@echo "  ✓ Agent  → http://localhost:8800/docs"
 	@echo "  ✓ Web UI → http://localhost:3030"
 	@echo "  ✓ Ontop  → http://localhost:8080/sparql"
 
 dev-agent:
-	cd apps/agent && uv run uvicorn alita_sense.api.main:app --reload --port 8000
+	cd apps/agent && uv run uvicorn alita_sense.api.main:app --reload --port 8800
 
 dev-web:
 	cd apps/web && pnpm dev

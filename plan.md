@@ -93,7 +93,7 @@ F1 ─┬─→ F2 ──→ L1.1 ──→ L1.4 ─┐
 **Verify：**
 ```bash
 docker compose up -d --wait
-curl -s http://localhost:8000/health | jq '.status' # "ok"
+curl -s http://localhost:8800/health | jq '.status' # "ok"
 # 然后在浏览器手测 1 题
 ```
 

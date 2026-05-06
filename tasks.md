@@ -46,9 +46,9 @@
 - **Files :** `docker-compose.yml` · `apps/ontop/Dockerfile` (薄封装) · `apps/ontop/jdbc/postgresql-42.7.x.jar` · `.env.example`
 - **Acceptance :**
   - 4 服务（pg, ontop, agent, web）启动健康
-  - PG `pg_isready` 通过；Ontop `:8080/health` 200；Agent `:8000/health` 200
+  - PG `pg_isready` 通过；Ontop `:8080/health` 200；Agent `:8800/health` 200
   - **Ontop 用官方镜像 `ontop/ontop:5.1.3`，禁止源码 build**（spec §12.1）
-- **Verify :** `docker compose up -d --wait && curl localhost:8080/health localhost:8000/health`
+- **Verify :** `docker compose up -d --wait && curl localhost:8080/health localhost:8800/health`
 - **Effort :** S
 
 ### TASK M1.03 — Input File Verify
@@ -210,7 +210,7 @@
   - `POST /chat { question }` → `{ answer, table, sparql, sql, chain[] }`
   - `GET /health` → `{ status, ontop, llm, db }`
   - OpenAPI 文档自动生成
-- **Verify :** `curl -X POST localhost:8000/chat -d '{"question":"..."}'`
+- **Verify :** `curl -X POST localhost:8800/chat -d '{"question":"..."}'`
 - **Effort :** S
 
 ### TASK M1.17 — Next.js Scaffold + Mockup CSS 移植

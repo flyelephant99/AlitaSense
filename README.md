@@ -42,7 +42,7 @@ NL 问题
 make demo
 
 # 后端开发
-make dev-agent     # uvicorn --reload :8000
+make dev-agent     # uvicorn --reload :8800
 
 # 前端开发
 make dev-web       # next dev :3030

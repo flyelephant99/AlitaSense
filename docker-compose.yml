@@ -84,7 +84,8 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
       ALITA_LOG_LEVEL: ${ALITA_LOG_LEVEL:-INFO}
     ports:
-      - "8000:8000"
+      # 宿主 8800 → 容器 8000 (避开 ONTOWING 占用 8000)
+      - "8800:8000"
     volumes:
       - ./ontology:/app/ontology:ro
       - ./tests:/app/tests:ro
