@@ -248,6 +248,7 @@ class TestOBACEnabled:
 
     @pytest.mark.asyncio
     async def test_obac_step_metadata_for_admin(self) -> None:
+        """admin scope=all_predicates → OBAC step 标记 bypass=True，不注入。"""
         p = _make_obac_pipeline()
         result = await p.query("test", username="admin")
 
@@ -256,9 +257,11 @@ class TestOBACEnabled:
         assert obac_step.detail["user_role"] == "SystemAdmin"
         assert obac_step.detail["scope_mode"] == "all_predicates"
         assert obac_step.detail["agent_iri"] == "http://x/agent/admin"
-        assert obac_step.detail["permission_verb"] == "canView"
-        # admin 没 masked_predicates
+        # admin bypass：不调 patcher，不注入 OBAC pattern，不脱敏字段
+        assert obac_step.detail["bypass"] is True
         assert obac_step.detail["masked_predicates"] == []
+        # patched_sparql == LLM 原生 SPARQL
+        assert obac_step.detail["patched_sparql"] == result.sparql
 
     @pytest.mark.asyncio
     async def test_obac_step_metadata_for_finance(self) -> None:
@@ -279,29 +282,34 @@ class TestOBACEnabled:
 class TestUserDifferentiation:
     @pytest.mark.asyncio
     async def test_admin_vs_finance_produce_different_sparql(self) -> None:
-        """同一题，admin / finance → patched SPARQL 不同。"""
+        """同一题，admin (bypass) / finance (注入) → SPARQL 不同。"""
         p = _make_obac_pipeline()
 
         r_admin = await p.query("test", username="admin")
         r_finance = await p.query("test", username="finance")
 
-        # 1. 注入的 agent IRI 不同
+        # 1. admin SPARQL == LLM 原生（bypass，不注入 agent IRI）
+        #    finance SPARQL 含 OBAC 注入 + agent IRI
         assert r_admin.sparql != r_finance.sparql
-        assert "http://x/agent/admin" in r_admin.sparql
+        assert "http://x/agent/admin" not in r_admin.sparql
         assert "http://x/agent/finance" in r_finance.sparql
+        assert "OBAC injected" in r_finance.sparql
 
-        # 2. raw_sparql 应当一致（LLM 生成不变）
-        assert r_admin.raw_sparql == r_finance.raw_sparql
+        # 2. admin raw_sparql 为空（无改写）；finance 含原 LLM 输出
+        assert r_admin.raw_sparql == ""
+        assert r_finance.raw_sparql.strip() != ""
 
     @pytest.mark.asyncio
     async def test_finance_has_bind_mask_admin_does_not(self) -> None:
-        """finance 的 SPARQL 应含 BIND 脱敏 cap，admin 不应有。"""
+        """finance 的 SPARQL 应含 BIND 脱敏 cap，admin (bypass) 不应有。"""
         p = _make_obac_pipeline()
 
         r_admin = await p.query("test", username="admin")
         r_finance = await p.query("test", username="finance")
 
+        # admin bypass: 完全无 BIND
         assert "BIND" not in r_admin.sparql
+        # finance: 含 BIND 脱敏
         assert "BIND" in r_finance.sparql
 
     @pytest.mark.asyncio
@@ -322,9 +330,10 @@ class TestUserDifferentiation:
 
     @pytest.mark.asyncio
     async def test_obac_pattern_in_sparql(self) -> None:
-        """patched SPARQL 应含 OBAC 注释 + canView 编译产物。"""
+        """非特权用户 patched SPARQL 应含 OBAC 注释 + canView 编译产物。
+        (admin bypass 已不再适用此用例，改用 finance)"""
         p = _make_obac_pipeline()
-        result = await p.query("test", username="admin")
+        result = await p.query("test", username="finance")
         assert "OBAC injected: canView" in result.sparql
         assert "createdBy" in result.sparql
 
@@ -410,8 +419,10 @@ class TestErrors:
             obac_library=empty_obac,
         )
 
+        # admin scope=all_predicates 会 bypass，不触发 compile_failure;
+        # 用 finance (deny_list) 才走 patcher 触发
         with pytest.raises(PipelineOBACError) as e:
-            await p.query("test", username="admin")
+            await p.query("test", username="finance")
         assert e.value.http_status == 422
 
 
@@ -424,7 +435,7 @@ class TestRealLanxiang:
     async def test_real_obac_pipeline_admin(  # type: ignore[no-untyped-def]
         self, real_obac_library, real_user_store, real_tbox,
     ) -> None:
-        """蓝象真 OBAC + 真 user store + 真 TBox 装配后跑 admin。"""
+        """蓝象真 OBAC + 真 user store + 真 TBox 装配后跑 admin (bypass)。"""
         gen = SPARQLGenerator(
             provider=_MockProvider(
                 sparql=(
@@ -446,11 +457,12 @@ class TestRealLanxiang:
         result = await p.query("test", username="user_admin")
 
         assert len(result.chain) == 5
-        # 真 OBAC canView 含 UNION（2 规则）
         obac_step = next(s for s in result.chain if s.kind == "OBAC")
-        assert "UNION" in obac_step.detail["patched_sparql"]
-        # admin 的 IRI 已注入
-        assert "http://lanxiang.com/data/agent/user_admin" in result.sparql
+        # admin scope=all_predicates → bypass，不注入 OBAC pattern
+        assert obac_step.detail["bypass"] is True
+        assert "UNION" not in obac_step.detail["patched_sparql"]
+        # admin 的 IRI 不出现在 SPARQL 里（bypass 不注入）
+        assert "http://lanxiang.com/data/agent/user_admin" not in result.sparql
 
     @pytest.mark.asyncio
     async def test_real_obac_pipeline_finance_masks_capital(  # type: ignore[no-untyped-def]

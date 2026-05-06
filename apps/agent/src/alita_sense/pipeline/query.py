@@ -237,39 +237,61 @@ class QueryPipeline:
             except UserNotFoundError as e:
                 raise PipelineUserError(str(e)) from e
 
-            try:
-                patch_result = patch_sparql(
-                    gen.text,
-                    library=self._obac_library,  # type: ignore[arg-type]
-                    permission_verb=self._permission_verb,
-                    agent_iri=user.agent_iri,
-                    resource_var=self._resource_var,
-                    masked_predicates=user.masked_predicates(),
-                )
-            except (PatchError, SWRLCompileError) as e:
-                logger.warning("pipeline.obac failed: %s", e)
-                raise PipelineOBACError(str(e)) from e
+            # scope_mode=all_predicates 是 SystemAdmin 类特权 bypass：
+            # 不注入 canView union，不脱敏字段；仅记 OBAC step 标注 bypass。
+            if user.scope_mode == "all_predicates":
+                chain.append(ChainStep(
+                    step_no=len(chain) + 1,
+                    kind="OBAC",
+                    title=f"OBAC 权限注入 · {self._permission_verb}",
+                    summary=f"user={user.username}/{user.role} · admin bypass (no injection)",
+                    elapsed_ms=int((time.perf_counter() - t_obac) * 1000),
+                    detail={
+                        "user": user.username,
+                        "user_role": user.role,
+                        "user_display_name": user.display_name,
+                        "scope_mode": user.scope_mode,
+                        "agent_iri": user.agent_iri,
+                        "bypass": True,
+                        "masked_predicates": [],
+                        "patched_sparql": gen.text,
+                    },
+                ))
+            else:
+                try:
+                    patch_result = patch_sparql(
+                        gen.text,
+                        library=self._obac_library,  # type: ignore[arg-type]
+                        permission_verb=self._permission_verb,
+                        agent_iri=user.agent_iri,
+                        resource_var=self._resource_var,
+                        masked_predicates=user.masked_predicates(),
+                    )
+                except (PatchError, SWRLCompileError) as e:
+                    logger.warning("pipeline.obac failed: %s", e)
+                    raise PipelineOBACError(str(e)) from e
 
-            sparql_to_execute = patch_result.sparql
+                sparql_to_execute = patch_result.sparql
 
-            chain.append(ChainStep(
-                step_no=len(chain) + 1,
-                kind="OBAC",
-                title=f"OBAC 权限注入 · {self._permission_verb}",
-                summary=(
-                    f"user={user.username}/{user.role} · "
-                    f"masked={len(patch_result.masked_predicates)} fields"
-                ),
-                elapsed_ms=int((time.perf_counter() - t_obac) * 1000),
-                detail={
-                    **patch_result.chain_detail(),
-                    "user": user.username,
-                    "user_role": user.role,
-                    "user_display_name": user.display_name,
-                    "scope_mode": user.scope_mode,
-                    "patched_sparql": patch_result.sparql,
-                },
-            ))
+                chain.append(ChainStep(
+                    step_no=len(chain) + 1,
+                    kind="OBAC",
+                    title=f"OBAC 权限注入 · {self._permission_verb}",
+                    summary=(
+                        f"user={user.username}/{user.role} · "
+                        f"masked={len(patch_result.masked_predicates)} fields"
+                    ),
+                    elapsed_ms=int((time.perf_counter() - t_obac) * 1000),
+                    detail={
+                        **patch_result.chain_detail(),
+                        "user": user.username,
+                        "user_role": user.role,
+                        "user_display_name": user.display_name,
+                        "scope_mode": user.scope_mode,
+                        "bypass": False,
+                        "patched_sparql": patch_result.sparql,
+                    },
+                ))
 
         # ---------------- STEP N-1 · EXEC ----------------
         t_exec = time.perf_counter()

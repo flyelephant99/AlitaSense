@@ -246,33 +246,78 @@ def _detect_indent(sparql: str, open_pos: int) -> str:
 # Step 4：字段脱敏
 # ============================================================================
 
+_PREFIX_DECL_RE = re.compile(
+    r"PREFIX\s+(\w*)\s*:\s*<([^>]+)>", re.IGNORECASE,
+)
+
+
+def _build_prefix_map(sparql: str) -> dict[str, str]:
+    """解析 SPARQL 顶部的 `PREFIX foo: <ns>` 声明，返回 {prefix_name: namespace}.
+
+    空 prefix（默认）映射 key 为 ""，对应 `:local` 形式。
+    """
+    return {m.group(1): m.group(2) for m in _PREFIX_DECL_RE.finditer(sparql)}
+
+
+def _iri_to_prefix_forms(iri: str, prefixes: dict[str, str]) -> list[str]:
+    """把 full IRI 翻成所有可用的 prefix:local 短形式。
+
+    e.g. iri="http://x/cap", prefixes={"": "http://x/", "ns": "http://x/"}
+         → [":cap", "ns:cap"]
+    """
+    out: list[str] = []
+    for prefix_name, namespace in prefixes.items():
+        if iri.startswith(namespace):
+            local = iri[len(namespace):]
+            # SPARQL PN_LOCAL 要求：字母/数字/_，不含 `/`
+            if local and re.match(r"^[A-Za-z_][\w]*$", local):
+                out.append(f"{prefix_name}:{local}")
+    return out
+
+
 def _mask_predicates(
     sparql: str,
     masked_preds: frozenset[str],
     mask_token: str,
 ) -> str:
-    """对每个 IRI in masked_preds，找 `?subj <iri> ?val .` 的 triple，
-    替换为 `BIND("<mask_token>" AS ?val) .` 让 SELECT 看到 mask 值而非真值。
+    """对每个 IRI in masked_preds，找 `?subj <iri> ?val .` 或 `?subj prefix:local ?val .`
+    的 triple，替换为 `BIND("<mask_token>" AS ?val) .` 让 SELECT 看到 mask 值。
 
-    注：仅处理完整 IRI 形式的 triple（M1.14 SPARQL 已要求 LLM 用全 IRI 时这就够）。
-    Prefixed name 形式留给生产化时用 SPARQL AST 严格处理。
+    支持两种谓词形式：
+      • 完整 IRI: `?h <http://x/cap> ?v .`
+      • Prefix-shortened: `?h :cap ?v .` 或 `?h ns:cap ?v .`
+        （仅当 SPARQL 顶部声明了对应 PREFIX 且 local 部分是合法 PN_LOCAL）
+
+    注：仍不处理 `;` 简写（多 triple 共主语），那需要 SPARQL AST。
     """
     patched = sparql
+    prefixes = _build_prefix_map(sparql)
+
+    def _make_repl(token: str):  # type: ignore[no-untyped-def]
+        def _repl(m: re.Match[str]) -> str:
+            val_var = m.group(2)
+            return f'BIND("{token}" AS {val_var}) .'
+        return _repl
+
     for pred_iri in masked_preds:
-        # 匹配 `?subj <pred-iri> ?val .`（容忍空白）
-        regex = re.compile(
+        # 形式 1：完整 IRI
+        full_re = re.compile(
             r"(\?\w+)\s+"
             + r"<" + re.escape(pred_iri) + r">"
             + r"\s+(\?\w+)\s*\.",
         )
+        patched = _replace_outside_strings(patched, full_re, _make_repl(mask_token))
 
-        def _make_repl(token: str):  # type: ignore[no-untyped-def]
-            def _repl(m: re.Match[str]) -> str:
-                val_var = m.group(2)
-                return f'BIND("{token}" AS {val_var}) .'
-            return _repl
-
-        patched = _replace_outside_strings(patched, regex, _make_repl(mask_token))
+        # 形式 2：所有 prefix-shortened 别名
+        for short in _iri_to_prefix_forms(pred_iri, prefixes):
+            short_re = re.compile(
+                r"(\?\w+)\s+"
+                + re.escape(short)
+                # 紧跟分隔（空格或 ; 或 .），避免匹配 `:capX` 这种部分前缀
+                + r"(?=\s)"
+                + r"\s+(\?\w+)\s*\.",
+            )
+            patched = _replace_outside_strings(patched, short_re, _make_repl(mask_token))
     return patched
 
 
