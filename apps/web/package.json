@@ -4,7 +4,7 @@
   "private": true,
   "description": "AlitaSense — 对话式智能问数前端 (Next.js)",
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev -p 3030",
     "build": "next build",
     "start": "next start -p 3000",
     "lint": "next lint",

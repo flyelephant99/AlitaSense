@@ -107,7 +107,8 @@ services:
     environment:
       AGENT_URL: http://agent:8000
     ports:
-      - "3000:3000"
+      # 宿主 3030 → 容器 3000 (避开 ONTOWING 占用 3000)
+      - "3030:3000"
 
 volumes:
   pg_data:

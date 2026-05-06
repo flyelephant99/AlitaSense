@@ -222,7 +222,7 @@
   - 移植 `mockups/ui_v1.html` 的 design tokens 到 Tailwind config + CSS variables
   - 暗/亮主题切换工作
   - 左侧栏 + 顶栏 + 中心 chat 容器骨架
-- **Verify :** `pnpm dev` 打开 :3000 看到与 mockup 视觉一致
+- **Verify :** `pnpm dev` 打开 :3030 看到与 mockup 视觉一致
 - **Effort :** M
 
 ### TASK M1.18 — Chat Component + Result Table

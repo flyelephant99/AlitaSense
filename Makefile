@@ -13,7 +13,7 @@ help:
 	@echo "  make test             - pytest + vitest"
 	@echo "  make demo             - docker compose up -d --wait"
 	@echo "  make dev-agent        - 后端开发 (uvicorn :8000)"
-	@echo "  make dev-web          - 前端开发 (next :3000)"
+	@echo "  make dev-web          - 前端开发 (next :3030)"
 	@echo "  make verify-inputs    - 验证 TBox + OBAC YAML 可解析"
 	@echo "  make clean            - 清理 __pycache__ / .next 等"
 
@@ -41,7 +41,7 @@ demo:
 	docker compose up -d --wait
 	@echo ""
 	@echo "  ✓ Agent  → http://localhost:8000/docs"
-	@echo "  ✓ Web UI → http://localhost:3000"
+	@echo "  ✓ Web UI → http://localhost:3030"
 	@echo "  ✓ Ontop  → http://localhost:8080/sparql"
 
 dev-agent:

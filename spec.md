@@ -53,7 +53,7 @@ uv run uvicorn alita_sense.main:app --reload --port 8000
 # 前端开发
 cd apps/web
 pnpm install
-pnpm dev                              # http://localhost:3000
+pnpm dev                              # http://localhost:3030
 
 # 测试与质检
 cd apps/agent

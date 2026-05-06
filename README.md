@@ -45,7 +45,7 @@ make demo
 make dev-agent     # uvicorn --reload :8000
 
 # 前端开发
-make dev-web       # next dev :3000
+make dev-web       # next dev :3030
 
 # 测试
 make test          # pytest + vitest
