@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 
 import { type HealthResponse, health } from "@/lib/api";
 
+import UserSwitcher from "./UserSwitcher";
+
 export default function TopBar() {
   const [info, setInfo] = useState<HealthResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -103,37 +105,3 @@ function StatusChip({
   );
 }
 
-function UserSwitcher() {
-  return (
-    <button
-      className="flex items-center gap-[10px] px-3 py-[5px] rounded-full transition-all"
-      style={{
-        background: "rgba(127,127,127,0.05)",
-        border: "1px solid var(--border-base)",
-      }}
-    >
-      <div
-        className="w-6 h-6 rounded-full grid place-items-center text-[10px] font-bold text-white"
-        style={{ background: "linear-gradient(135deg, #4DD6FF 0%, #8B5CF6 100%)" }}
-      >
-        管
-      </div>
-      <span className="text-[12.5px] font-medium" style={{ color: "var(--text-primary)" }}>
-        user_admin
-      </span>
-      <span
-        className="px-[6px] py-[2px] rounded text-[10px] tracking-wide"
-        style={{
-          fontFamily: "var(--font-jetbrains), monospace",
-          color: "#8B5CF6",
-          background: "rgba(139,92,246,0.12)",
-        }}
-      >
-        SystemAdmin
-      </span>
-      <span className="text-[11px]" style={{ color: "var(--text-tertiary)" }}>
-        ▾
-      </span>
-    </button>
-  );
-}

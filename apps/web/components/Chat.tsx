@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { type ApiError, type ChatResponse, chat } from "@/lib/api";
+import { type ApiError, type ChatResponse, chat, onUserChange } from "@/lib/api";
 
 import AgentReply from "./AgentReply";
 import { ErrorBubble, ThinkingBubble, UserBubble } from "./MessageBubble";
@@ -11,7 +11,8 @@ type Message =
   | { role: "user"; text: string; id: string }
   | { role: "assistant"; response: ChatResponse; id: string }
   | { role: "error"; kind: string; message: string; detail?: Record<string, unknown> | null; id: string }
-  | { role: "thinking"; id: string };
+  | { role: "thinking"; id: string }
+  | { role: "user_switch"; username: string; id: string };
 
 const SUGGESTS = ["最大股东?", "融资历史", "股权穿透", "行政处罚", "招投标记录", "担保关系", "对外投资"];
 
@@ -25,6 +26,18 @@ export default function Chat() {
   useEffect(() => {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messages]);
+
+  // 监听 user 切换 → 在消息流插入 banner
+  useEffect(() => {
+    const off = onUserChange((u) => {
+      if (!u) return;
+      setMessages((prev) => [
+        ...prev,
+        { role: "user_switch", username: u, id: `s-${Date.now()}` },
+      ]);
+    });
+    return off;
+  }, []);
 
   const send = async (text: string) => {
     const trimmed = text.trim();
@@ -78,6 +91,7 @@ export default function Chat() {
             if (m.role === "user") return <UserBubble key={m.id} text={m.text} />;
             if (m.role === "thinking") return <ThinkingBubble key={m.id} />;
             if (m.role === "error") return <ErrorBubble key={m.id} kind={m.kind} message={m.message} detail={m.detail} />;
+            if (m.role === "user_switch") return <UserSwitchBanner key={m.id} username={m.username} />;
             return <AgentReply key={m.id} response={m.response} />;
           })}
         </div>
@@ -160,6 +174,25 @@ export default function Chat() {
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function UserSwitchBanner({ username }: { username: string }) {
+  return (
+    <div
+      className="my-3 flex items-center gap-2 px-4 py-[10px] rounded-[10px] text-[12.5px]"
+      style={{
+        background: "rgba(77,214,255,0.05)",
+        border: "1px solid rgba(77,214,255,0.20)",
+        color: "var(--text-secondary)",
+      }}
+    >
+      <span style={{ color: "#4DD6FF" }}>●</span>
+      <span>
+        当前用户已切换到 <b style={{ color: "#4DD6FF", fontFamily: "var(--font-jetbrains), monospace" }}>{username}</b>
+        ，后续查询将按其权限范围执行
+      </span>
     </div>
   );
 }

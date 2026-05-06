@@ -1,5 +1,7 @@
 "use client";
 
+import { MaskCell, isMaskedValue } from "./MaskCell";
+
 interface ResultTableProps {
   columns: string[];
   rows: Record<string, string | null>[];
@@ -52,18 +54,28 @@ export default function ResultTable({ columns, rows }: ResultTableProps) {
                 borderTop: idx === 0 ? "none" : "1px solid var(--border-faint)",
               }}
             >
-              {columns.map((c) => (
-                <td
-                  key={c}
-                  className="px-4 py-3 align-top"
-                  style={{
-                    color: "var(--text-primary)",
-                    fontFamily: _isMonoValue(row[c]) ? "var(--font-jetbrains), monospace" : undefined,
-                  }}
-                >
-                  {row[c] ?? <span style={{ color: "var(--text-faint)" }}>—</span>}
-                </td>
-              ))}
+              {columns.map((c) => {
+                const v = row[c];
+                if (isMaskedValue(v)) {
+                  return (
+                    <td key={c} className="px-4 py-3 align-top">
+                      <MaskCell value={v} />
+                    </td>
+                  );
+                }
+                return (
+                  <td
+                    key={c}
+                    className="px-4 py-3 align-top"
+                    style={{
+                      color: "var(--text-primary)",
+                      fontFamily: _isMonoValue(v) ? "var(--font-jetbrains), monospace" : undefined,
+                    }}
+                  >
+                    {v ?? <span style={{ color: "var(--text-faint)" }}>—</span>}
+                  </td>
+                );
+              })}
             </tr>
           ))}
         </tbody>

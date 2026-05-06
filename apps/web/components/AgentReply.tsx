@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ChatResponse } from "@/lib/api";
 
 import ChainOfThought from "./ChainOfThought";
+import PathViz, { tryParsePathResponse } from "./PathViz";
 import ResultTable from "./ResultTable";
 
 type Tab = "answer" | "chain";
@@ -113,12 +114,15 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 }
 
 function AnswerView({ response }: { response: ChatResponse }) {
+  const path = tryParsePathResponse(response.columns, response.table);
+
   return (
     <div>
       <p className="text-[14.5px] leading-relaxed mb-4" style={{ color: "var(--text-primary)" }}>
         共找到 <b style={{ color: "#4DD6FF" }}>{response.row_count}</b> 行结果
         ，<b style={{ color: "#4DD6FF" }}>{response.columns.length}</b> 列。
       </p>
+      {path && <PathViz nodes={path.nodes} edges={path.edges} />}
       <ResultTable columns={response.columns} rows={response.table} />
     </div>
   );
