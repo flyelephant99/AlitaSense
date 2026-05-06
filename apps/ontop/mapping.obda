@@ -158,4 +158,68 @@ mappingId   Guarantee-initiates
 target      data:enterprise/{guarantor_id} :initiates_event data:guarantee/{id} .
 source      SELECT id, guarantor_enterprise_id AS guarantor_id FROM t_guarantee
 
+;; =============================================================================
+;; M2.05 派生属性映射 (8 视图)
+;; OWL 声明见 ontology/derived/derived_properties_v1.ttl
+;; =============================================================================
+
+;; --- v_role_closure → :inheritsRoleTransitively ---
+mappingId   Derived-RoleClosure
+target      data:role/{role_id} :inheritsRoleTransitively data:role/{inherits_role_id} ;
+                :roleClosureDepth "{depth}"^^xsd:integer .
+source      SELECT role_id, inherits_role_id, depth FROM v_role_closure
+
+;; --- v_dept_closure → :hasAncestorDepartment ---
+mappingId   Derived-DeptClosure
+target      data:department/{dept_id} :hasAncestorDepartment data:department/{ancestor_dept_id} ;
+                :departmentClosureDepth "{depth}"^^xsd:integer .
+source      SELECT dept_id, ancestor_dept_id, depth FROM v_dept_closure
+
+;; --- v_belongs_to_org → :belongsToOrgEnterprise ---
+mappingId   Derived-BelongsToOrg
+target      data:user/{username} :belongsToOrgEnterprise data:enterprise/{enterprise_id} .
+source      SELECT username, enterprise_id FROM v_belongs_to_org
+
+;; --- v_share_path → :indirectlyHeldBy + :effectiveShareRatio + :shareChainDepth ---
+;; 注意：path_ids 数组不直接暴露（OBDA 不支持数组列）；前端如需路径详情，
+;; 可通过专门的 SQL endpoint 查 v_share_path
+mappingId   Derived-IndirectlyHeldBy
+target      data:enterprise/{descendant_id} :indirectlyHeldBy data:enterprise/{ancestor_id} ;
+                :effectiveShareRatio "{effective_ratio}"^^xsd:decimal ;
+                :shareChainDepth "{depth}"^^xsd:integer .
+source      SELECT descendant_id, ancestor_id,
+                   effective_ratio, depth
+            FROM v_share_path
+
+;; --- v_ultimate_controller → :hasUltimateController ---
+mappingId   Derived-UltimateController
+target      data:enterprise/{descendant_id} :hasUltimateController data:enterprise/{controller_id} ;
+                :ultimateControlRatio "{effective_ratio}"^^xsd:decimal .
+source      SELECT descendant_id, controller_id, effective_ratio FROM v_ultimate_controller
+
+;; --- v_common_shareholders → :sharesShareholderWith ---
+;; 折叠同 (a,b) 多 shareholder_name 行为单一三元组；combined_ratio 取链上最大
+mappingId   Derived-CommonShareholders
+target      data:enterprise/{enterprise_a} :sharesShareholderWith data:enterprise/{enterprise_b} ;
+                :combinedShareRatio "{max_combined_ratio}"^^xsd:decimal .
+source      SELECT enterprise_a, enterprise_b,
+                   MAX(combined_ratio) AS max_combined_ratio
+            FROM v_common_shareholders
+            GROUP BY enterprise_a, enterprise_b
+
+;; --- v_circular_holding → :inCircularHoldingWith ---
+mappingId   Derived-CircularHolding
+target      data:enterprise/{enterprise_a} :inCircularHoldingWith data:enterprise/{enterprise_b} ;
+                :circularHoldingLength "{cycle_length}"^^xsd:integer .
+source      SELECT enterprise_a, enterprise_b, cycle_length FROM v_circular_holding
+
+;; --- v_guarantee_chain → :indirectlyGuarantees (depth>=2; depth=1 已有 hasGuarantee 等价) ---
+mappingId   Derived-IndirectlyGuarantees
+target      data:enterprise/{originator_id} :indirectlyGuarantees data:enterprise/{debtor_id} ;
+                :guaranteeChainBottleneck "{min_amount}"^^xsd:decimal ;
+                :guaranteeChainDepth "{depth}"^^xsd:integer .
+source      SELECT originator_id, debtor_id, min_amount, depth
+            FROM v_guarantee_chain
+            WHERE depth >= 2
+
 ]]

@@ -1,0 +1,132 @@
+@prefix :        <http://ontofly.dev/ontology/> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+
+# =============================================================================
+# AlitaSense · M2.05 · 派生属性 OWL 声明 (v1)
+# =============================================================================
+# 这些派生属性由 PG 视图（M2.01-M2.04）通过 R2RML 暴露给 Ontop。
+# 它们不在原 TBox 蓝象工商数据0503.ttl 中（spec 约定 TBox 只读不修改），
+# 而是作为**派生层补充**单独维护。
+#
+# 当前 docker-compose 仅挂载主 TBox；如需 Ontop 强校验这些属性，
+# 可改为挂载合并 TTL（cat 原 TBox + 本文件 > merged.ttl）。
+# 由于 ontop.mapping.validation.enabled=false，本文件主要起声明性文档作用。
+# =============================================================================
+
+<http://ontofly.dev/ontology/derived_properties_v1> rdf:type owl:Ontology ;
+    rdfs:label "AlitaSense Derived Properties (v1)" ;
+    rdfs:comment "8 个派生关系/属性，对应 v_role_closure / v_dept_closure / v_belongs_to_org / v_share_path / v_ultimate_controller / v_common_shareholders / v_circular_holding / v_guarantee_chain" .
+
+# -----------------------------------------------------------------------------
+# OBAC 域 (M2.01)
+# -----------------------------------------------------------------------------
+:inheritsRoleTransitively rdf:type owl:ObjectProperty ;
+    rdfs:label "inherits role transitively"@en ,
+               "传递继承角色"@zh ;
+    rdfs:comment "v_role_closure: role A 直接或间接继承 role B（含 depth=0 自反）" ;
+    rdfs:domain :Role ;
+    rdfs:range  :Role .
+
+:roleClosureDepth rdf:type owl:DatatypeProperty ;
+    rdfs:label "role closure depth"@en ,
+               "角色继承深度"@zh ;
+    rdfs:domain :Role ;
+    rdfs:range  xsd:integer .
+
+:hasAncestorDepartment rdf:type owl:ObjectProperty ;
+    rdfs:label "has ancestor department"@en ,
+               "祖先部门"@zh ;
+    rdfs:comment "v_dept_closure: 部门 A 在部门 B 的子树（A 的 depth-代祖先是 B）" ;
+    rdfs:domain :Department ;
+    rdfs:range  :Department .
+
+:departmentClosureDepth rdf:type owl:DatatypeProperty ;
+    rdfs:label "department closure depth"@en ,
+               "部门祖先距离"@zh ;
+    rdfs:domain :Department ;
+    rdfs:range  xsd:integer .
+
+:belongsToOrgEnterprise rdf:type owl:ObjectProperty ;
+    rdfs:label "belongs to org (enterprise)"@en ,
+               "所属企业（沿部门闭包追溯）"@zh ;
+    rdfs:comment "v_belongs_to_org: user 通过 t_user_dept + 部门闭包找到的归属企业" ;
+    rdfs:range  :Enterprise .
+
+# -----------------------------------------------------------------------------
+# 股权穿透 (M2.02 + M2.03)
+# -----------------------------------------------------------------------------
+:indirectlyHeldBy rdf:type owl:ObjectProperty ;
+    rdfs:label "indirectly held by"@en ,
+               "间接被持股"@zh ;
+    rdfs:comment "v_share_path: 后代企业 → 祖先企业（含直接边 depth=1 + 多跳）" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range  :Enterprise .
+
+:effectiveShareRatio rdf:type owl:DatatypeProperty ;
+    rdfs:label "effective share ratio"@en ,
+               "穿透累计持股比例"@zh ;
+    rdfs:comment "v_share_path: 链上各跳 share_ratio 累乘（0-1）" ;
+    rdfs:range  xsd:decimal .
+
+:shareChainDepth rdf:type owl:DatatypeProperty ;
+    rdfs:label "share chain depth"@en ;
+    rdfs:range  xsd:integer .
+
+:hasUltimateController rdf:type owl:ObjectProperty ;
+    rdfs:label "has ultimate controller"@en ,
+               "实际控制人"@zh ;
+    rdfs:comment "v_ultimate_controller: 链尽头祖先 + 最大累乘 (Q025)" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range  :Enterprise .
+
+:ultimateControlRatio rdf:type owl:DatatypeProperty ;
+    rdfs:label "ultimate control ratio"@en ;
+    rdfs:domain :Enterprise ;
+    rdfs:range  xsd:decimal .
+
+:sharesShareholderWith rdf:type owl:ObjectProperty , owl:SymmetricProperty ;
+    rdfs:label "shares shareholder with"@en ,
+               "共有股东"@zh ;
+    rdfs:comment "v_common_shareholders: 两家企业有同名 + 同 kind 股东 (Q028)" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range  :Enterprise .
+
+:combinedShareRatio rdf:type owl:DatatypeProperty ;
+    rdfs:label "combined share ratio"@en ,
+               "联合持股比例"@zh ;
+    rdfs:range  xsd:decimal .
+
+# -----------------------------------------------------------------------------
+# 风险图谱 (M2.04)
+# -----------------------------------------------------------------------------
+:inCircularHoldingWith rdf:type owl:ObjectProperty , owl:SymmetricProperty ;
+    rdfs:label "in circular holding with"@en ,
+               "循环持股"@zh ;
+    rdfs:comment "v_circular_holding: A 间接持股 B 且 B 间接持股 A (Q029)" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range  :Enterprise .
+
+:circularHoldingLength rdf:type owl:DatatypeProperty ;
+    rdfs:label "circular holding length"@en ,
+               "环路总长度"@zh ;
+    rdfs:range  xsd:integer .
+
+:indirectlyGuarantees rdf:type owl:ObjectProperty ;
+    rdfs:label "indirectly guarantees"@en ,
+               "间接担保"@zh ;
+    rdfs:comment "v_guarantee_chain: depth>=2 担保链路（depth=1 用现有 hasGuarantee） (Q030)" ;
+    rdfs:domain :Enterprise ;
+    rdfs:range  :Enterprise .
+
+:guaranteeChainBottleneck rdf:type owl:DatatypeProperty ;
+    rdfs:label "guarantee chain bottleneck amount"@en ,
+               "担保链瓶颈金额"@zh ;
+    rdfs:comment "min_amount = LEAST 链上各跳" ;
+    rdfs:range  xsd:decimal .
+
+:guaranteeChainDepth rdf:type owl:DatatypeProperty ;
+    rdfs:label "guarantee chain depth"@en ;
+    rdfs:range  xsd:integer .
