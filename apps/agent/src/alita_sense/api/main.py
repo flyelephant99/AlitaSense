@@ -24,6 +24,8 @@ from fastapi import Depends, FastAPI, Header, Request
 from fastapi.responses import JSONResponse
 
 from .. import __version__
+from ..db import close_pool, init_pool
+from ..db.user_loader import load_user_store_from_db
 from ..llm import LLMNotConfiguredError, make_provider_from_env
 from ..llm.fewshot import FewShotLibrary
 from ..obac.yaml_loader import load_obac_library
@@ -37,6 +39,7 @@ from ..pipeline.query import (
 )
 from ..sparql.generator import SPARQLGenerator
 from ..users.store import UserStore
+from .admin import router as admin_router
 from .auth import HEADER_NAME, AuthError
 from .schemas import (
     ChainStepDTO,
@@ -139,15 +142,28 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         state.ontop = OntopClient(ONTOP_URL_ENV)
 
-        # OBAC + UserStore（M2.06 / M2.10） — 找得到则启用
+        # MySQL 连接池（M3.04）
+        try:
+            state.db_pool = await init_pool()
+            logger.info("MySQL pool initialised")
+        except Exception as e:  # noqa: BLE001
+            logger.warning("MySQL pool init failed (skipping): %s", e)
+            state.db_pool = None
+
+        # OBAC + UserStore — 优先从 DB 加载，DB 不可用时回退 YAML
         obac_path = _default_obac_yaml_path()
         users_path = _default_users_yaml_path()
         try:
             if obac_path.exists():
                 logger.info("loading OBAC library: %s", obac_path)
                 state.obac_library = load_obac_library(obac_path)
-            if users_path.exists():
-                logger.info("loading user store: %s", users_path)
+            if state.db_pool is not None:
+                logger.info("loading user store from MySQL")
+                state.user_store = await load_user_store_from_db(
+                    state.db_pool, users_yaml_path=users_path
+                )
+            elif users_path.exists():
+                logger.info("MySQL unavailable — loading user store from YAML: %s", users_path)
                 state.user_store = UserStore.from_yaml(users_path)
         except Exception as e:  # noqa: BLE001
             logger.warning("OBAC/users load failed (skipping): %s", e)
@@ -176,6 +192,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     finally:
         if state.ontop is not None:
             await state.ontop.close()
+        await close_pool()
         logger.info("shutdown complete")
 
 
@@ -192,6 +209,7 @@ class AppState:
     ontop: OntopClient | None = None
     pipeline: QueryPipeline | None = None
     llm_status: str = "unconfigured"
+    db_pool: Any = None
 
 
 # ============================================================================
@@ -228,6 +246,8 @@ def create_app() -> FastAPI:
         version=__version__,
         lifespan=lifespan,
     )
+
+    app.include_router(admin_router)
 
     # ---- /chat ----
     @app.post(

@@ -1,40 +1,19 @@
 services:
-  pg:
-    image: postgres:15-alpine
-    container_name: alita-pg
-    environment:
-      POSTGRES_DB: ${POSTGRES_DB:-lanxiang_business}
-      POSTGRES_USER: ${POSTGRES_USER:-alitasense}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
-    ports:
-      - "5432:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-      - ./data/seed:/docker-entrypoint-initdb.d:ro
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alitasense} -d ${POSTGRES_DB:-lanxiang_business}"]
-      interval: 5s
-      timeout: 5s
-      retries: 12
-
   ontop:
     # Docker Hub 官方镜像
     image: ontop/ontop
     container_name: alita-ontop
-    depends_on:
-      pg:
-        condition: service_healthy
     environment:
       # ─── 输入文件路径（容器内） ───
       ONTOP_ONTOLOGY_FILE: /opt/ontop/input/ontology.ttl
       ONTOP_MAPPING_FILE: /opt/ontop/input/mapping.obda
       ONTOP_PROPERTIES_FILE: /opt/ontop/input/ontop.properties
       ONTOP_PORTAL_FILE: /opt/ontop/input/portal.toml
-      # ─── DB 连接（覆盖 properties 里的 jdbc.* 行） ───
-      ONTOP_DB_URL: jdbc:postgresql://pg:5432/${POSTGRES_DB:-lanxiang_business}
-      ONTOP_DB_USER: ${POSTGRES_USER:-alitasense}
-      ONTOP_DB_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
-      ONTOP_DB_DRIVER: org.postgresql.Driver
+      # ─── DB 连接（MySQL 直连，覆盖 properties 里的 jdbc.* 行） ───
+      ONTOP_DB_URL: jdbc:mysql://${MYSQL_HOST:-10.99.83.13}:${MYSQL_PORT:-3306}/${MYSQL_DB:-lanxiang}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+      ONTOP_DB_USER: ${MYSQL_USER:-root}
+      ONTOP_DB_PASSWORD: ${MYSQL_PASSWORD:-Root1234}
+      ONTOP_DB_DRIVER: com.mysql.cj.jdbc.Driver
       # ─── 服务行为 ───
       ONTOP_CORS_ALLOWED_ORIGINS: "*"
       ONTOP_DEV_MODE: "true"
@@ -65,8 +44,6 @@ services:
       dockerfile: Dockerfile
     container_name: alita-agent
     depends_on:
-      pg:
-        condition: service_healthy
       ontop:
         condition: service_healthy
     environment:
@@ -77,11 +54,11 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-openai}
       LLM_MODEL: ${LLM_MODEL:-gpt-5.4}
       ONTOP_URL: http://ontop:8080/sparql
-      POSTGRES_HOST: pg
-      POSTGRES_PORT: "5432"
-      POSTGRES_DB: ${POSTGRES_DB:-lanxiang_business}
-      POSTGRES_USER: ${POSTGRES_USER:-alitasense}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      MYSQL_HOST: ${MYSQL_HOST:-10.99.83.13}
+      MYSQL_PORT: ${MYSQL_PORT:-3306}
+      MYSQL_DB: ${MYSQL_DB:-lanxiang}
+      MYSQL_USER: ${MYSQL_USER:-root}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Root1234}
       ALITA_LOG_LEVEL: ${ALITA_LOG_LEVEL:-INFO}
     ports:
       # 宿主 8800 → 容器 8000 (避开 ONTOWING 占用 8000)
@@ -110,7 +87,3 @@ services:
     ports:
       # 宿主 3030 → 容器 3000 (避开 ONTOWING 占用 3000)
       - "3030:3000"
-
-volumes:
-  pg_data:
-    name: alita-pg-data

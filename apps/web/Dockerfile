@@ -9,6 +9,8 @@ WORKDIR /app
 RUN corepack enable
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
+ARG AGENT_URL=http://agent:8000
+ENV AGENT_URL=${AGENT_URL}
 RUN pnpm build
 
 FROM node:20-alpine AS runner

@@ -266,6 +266,7 @@ class QueryPipeline:
                         agent_iri=user.agent_iri,
                         resource_var=self._resource_var,
                         masked_predicates=user.masked_predicates(),
+                        inject_ownership=(user.scope_mode != "deny_list"),
                     )
                 except (PatchError, SWRLCompileError) as e:
                     logger.warning("pipeline.obac failed: %s", e)

@@ -8,165 +8,230 @@ rdfs:       http://www.w3.org/2000/01/rdf-schema#
 [MappingDeclaration] @collection [[
 
 mappingId   Enterprise-basic
-target      data:enterprise/{id} a :Enterprise ;
-                :entity_id "{id}"^^xsd:string ;
-                :entity_name "{name}"^^xsd:string ;
-                :short_name "{name}"^^xsd:string ;
+target      data:enterprise/{entity_id} a :Enterprise ;
+                :entity_id "{entity_id}"^^xsd:string ;
+                :entity_name "{entity_name}"^^xsd:string ;
+                :short_name "{entity_name}"^^xsd:string ;
                 :credit_code "{credit_code}"^^xsd:string ;
                 :organization_code "{organization_code}"^^xsd:string ;
-                :register_code "{registration_number}"^^xsd:string ;
+                :register_code "{register_code}"^^xsd:string ;
                 :business_scope "{business_scope}"^^xsd:string ;
-                :register_address "{registration_authority}"^^xsd:string ;
-                :industry "{industry}"^^xsd:string ;
-                :actual_capital "{paid_in_capital}"^^xsd:decimal .
-source      SELECT id, name, credit_code, organization_code, registration_number,
-                   business_scope, registration_authority, industry, paid_in_capital
-            FROM t_enterprise_basic
-            WHERE name IS NOT NULL
+                :register_address "{register_department}"^^xsd:string ;
+                :industry "{entity_type}"^^xsd:string ;
+                :legal_person "{legal_person}"^^xsd:string ;
+                :entity_status "{entity_status}"^^xsd:string ;
+                :register_date "{register_date}"^^xsd:string .
+source      SELECT entity_id, entity_name, credit_code, organization_code, register_code,
+                   business_scope, register_department, entity_type, legal_person,
+                   entity_status, register_date
+            FROM t_base_entity_info
+            WHERE entity_name IS NOT NULL
+              AND entity_id IS NOT NULL
 
 mappingId   Enterprise-hasHistoryCapital
-target      data:enterprise/{id} :hasHistoryCapital data:reg_cap_hist/{id} .
-            data:reg_cap_hist/{id} a :EnterpriseRegisteredCapitalHistory ;
-                :regist_capital "{registered_capital}"^^xsd:decimal ;
+target      data:enterprise/{entity_id} :hasHistoryCapital data:reg_cap_hist/{entity_id} .
+            data:reg_cap_hist/{entity_id} a :EnterpriseRegisteredCapitalHistory ;
+                :regist_capital "{register_capital_dec}"^^xsd:decimal ;
                 :regist_capital_ccy_code "{currency_code}"^^xsd:string ;
-                :regist_capital_info "{registered_capital}"^^xsd:string .
-source      SELECT id, registered_capital, currency_code
-            FROM t_enterprise_basic
-            WHERE registered_capital IS NOT NULL
+                :regist_capital_info "{register_capital}"^^xsd:string .
+source      SELECT entity_id,
+                   register_capital,
+                   CAST(register_capital AS DECIMAL(20,4)) AS register_capital_dec,
+                   currency_code
+            FROM t_base_entity_info
+            WHERE register_capital IS NOT NULL
+              AND entity_id IS NOT NULL
 
-mappingId   LegalPerson-history
-target      data:enterprise/{enterprise_id} :hasHistoryLegalPerson data:legal_rep/{id} .
-            data:legal_rep/{id} a :EnterpriseLegalPersonHistory ;
-                :person_name "{person_name}"^^xsd:string ;
-                :person_id "{id}"^^xsd:string ;
-                :start_date "{start_date}"^^xsd:string .
-source      SELECT id, enterprise_id, person_name, start_date
-            FROM t_legal_rep
+mappingId   Enterprise-actualCapital
+target      data:enterprise/{entity_id} :actual_capital "{actual_capital_dec}"^^xsd:decimal .
+source      SELECT entity_id,
+                   CAST(actual_capital AS DECIMAL(20,4)) AS actual_capital_dec
+            FROM t_base_entity_info
+            WHERE actual_capital IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Enterprise-address
+target      data:enterprise/{entity_id} :register_address "{address}"^^xsd:string .
+source      SELECT entity_id, address
+            FROM t_base_ent_address
+            WHERE address IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Enterprise-scale
+target      data:enterprise/{entity_id} :enterprise_scale "{tag_name}"^^xsd:string .
+source      SELECT entity_id, tag_name
+            FROM t_tag_ent_scale
+            WHERE tag_name IS NOT NULL
+              AND entity_id IS NOT NULL
 
 mappingId   Shareholder-info
-target      data:shareholder/{id} a :企业股东 ;
-                :shareholder_id "{id}"^^xsd:string ;
+target      data:shareholder/{rid} a :企业股东 ;
+                :shareholder_id "{rid}"^^xsd:string ;
                 :shareholder_name "{shareholder_name}"^^xsd:string ;
-                :shareholder_type "{shareholder_kind}"^^xsd:string ;
-                :shareholder_percent "{share_ratio}"^^xsd:string ;
+                :shareholder_type "{shareholder_type}"^^xsd:string ;
+                :shareholder_percent "{shareholder_percent}"^^xsd:string ;
                 :is_history "{is_history}"^^xsd:string ;
                 :subscribed_capital "{subscribed_capital}"^^xsd:string ;
-                :contributed_capital "{paid_capital}"^^xsd:decimal .
-source      SELECT id, child_enterprise_id, shareholder_name, shareholder_kind,
-                   share_ratio, is_history, subscribed_capital, paid_capital
-            FROM t_shareholder
+                :contributed_capital "{contributed_capital_dec}"^^xsd:decimal .
+source      SELECT rid, entity_id, shareholder_name, shareholder_type,
+                   shareholder_percent, is_history, subscribed_capital,
+                   CAST(contributed_capital AS DECIMAL(20,4)) AS contributed_capital_dec
+            FROM t_base_ent_shareholder
+            WHERE rid IS NOT NULL
 
 mappingId   Shareholder-link
-target      data:enterprise/{child_enterprise_id} :hasShareholder data:shareholder/{id} .
-source      SELECT id, child_enterprise_id FROM t_shareholder
-            WHERE child_enterprise_id IS NOT NULL
+target      data:enterprise/{entity_id} :hasShareholder data:shareholder/{rid} .
+source      SELECT rid, entity_id FROM t_base_ent_shareholder
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   Shareholder-investsIn
-target      data:shareholder/{id} :investsIn data:enterprise/{child_enterprise_id} .
-source      SELECT id, child_enterprise_id FROM t_shareholder
-            WHERE child_enterprise_id IS NOT NULL
+target      data:shareholder/{rid} :investsIn data:enterprise/{entity_id} .
+source      SELECT rid, entity_id FROM t_base_ent_shareholder
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   ShareRatio-info
+target      data:share_ratio/{rid} a :ShareRatioRecord ;
+                :shareholder_name "{shareholder_name}"^^xsd:string ;
+                :shareholder_percent "{shareholder_percent}"^^xsd:string ;
+                :subscribed_capital "{subscribed_capital}"^^xsd:string ;
+                :contributed_capital "{contributed_capital_dec}"^^xsd:decimal ;
+                :subscribed_date "{subscribed_date}"^^xsd:string ;
+                :is_history "{is_history}"^^xsd:string .
+source      SELECT rid, entity_id, shareholder_name, shareholder_percent,
+                   subscribed_capital, contributed_date AS subscribed_date, is_history,
+                   CAST(contributed_capital AS DECIMAL(20,4)) AS contributed_capital_dec
+            FROM t_base_ent_share_ratio
+            WHERE rid IS NOT NULL
+
+mappingId   ShareRatio-link
+target      data:enterprise/{entity_id} :hasShareRatio data:share_ratio/{rid} .
+source      SELECT rid, entity_id FROM t_base_ent_share_ratio
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   Penalty-info
-target      data:penalty/{id} a :AdministrativePenalty ;
+target      data:penalty/{rid} a :AdministrativePenalty ;
                 :罚款金额 "{punish_amount}"^^xsd:string ;
                 :违法事实 "{illegal_fact}"^^xsd:string ;
-                :处罚机关 "{decision_authority}"^^xsd:string ;
-                :处罚开始日期 "{punish_date}"^^xsd:string ;
-                :处罚决定书文号 "{decision_no}"^^xsd:string .
-source      SELECT id, enterprise_id, punish_date, punish_amount, illegal_fact,
-                   decision_authority, decision_no
-            FROM t_punishment
+                :处罚机关 "{department}"^^xsd:string ;
+                :处罚开始日期 "{punish_start_date}"^^xsd:string ;
+                :处罚决定书文号 "{punish_number}"^^xsd:string .
+source      SELECT rid, entity_id, punish_start_date, punish_amount, illegal_fact,
+                   department, punish_number
+            FROM t_biz_ent_admin_punish
+            WHERE rid IS NOT NULL
 
 mappingId   Penalty-initiates
-target      data:enterprise/{enterprise_id} :initiates_event data:penalty/{id} .
-source      SELECT id, enterprise_id FROM t_punishment
+target      data:enterprise/{entity_id} :initiates_event data:penalty/{rid} .
+source      SELECT rid, entity_id FROM t_biz_ent_admin_punish
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   Bid-info
-target      data:bid/{id} a :BiddingInfo ;
-                :rid "{id}"^^xsd:string ;
-                :project_no "{project_code}"^^xsd:string ;
-                :project_summary "{project_name}"^^xsd:string ;
-                :project_bid_money "{bid_amount}"^^xsd:string ;
-                :bid_invitation_party "{tender_party}"^^xsd:string ;
-                :publish_time "{bid_date}"^^xsd:string ;
-                :bid_role "{won}"^^xsd:string .
-source      SELECT id, enterprise_id, project_name, project_code, bid_amount,
-                   won, bid_date, tender_party
-            FROM t_bid
+target      data:bid/{rid} a :BiddingInfo ;
+                :rid "{rid}"^^xsd:string ;
+                :project_no "{project_no}"^^xsd:string ;
+                :project_summary "{project_summary}"^^xsd:string ;
+                :project_bid_money "{project_bid_money}"^^xsd:string ;
+                :bid_invitation_party "{entity_id}"^^xsd:string ;
+                :publish_time "{publish_time}"^^xsd:string ;
+                :bid_role "{bid_role}"^^xsd:string .
+source      SELECT rid, entity_id, project_no, project_summary, project_bid_money,
+                   bid_role, publish_time
+            FROM t_bid_info
+            WHERE rid IS NOT NULL
 
 mappingId   Bid-link
-target      data:enterprise/{enterprise_id} :hasBid data:bid/{id} .
-source      SELECT id, enterprise_id FROM t_bid
+target      data:enterprise/{entity_id} :hasBid data:bid/{rid} .
+source      SELECT rid, entity_id FROM t_bid_info
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   Funding-info
-target      data:funding/{id} a :EnterpriseFundingInfo ;
+target      data:funding/{rid} a :EnterpriseFundingInfo ;
                 :financing_date "{financing_date}"^^xsd:string ;
-                :currency "{currency_code}"^^xsd:string ;
-                :after_invest_valuation "{valuation}"^^xsd:string .
-source      SELECT id, enterprise_id, round, financing_date, amount,
-                   currency_code, valuation
-            FROM t_financing
+                :currency "{currency}"^^xsd:string ;
+                :after_invest_valuation "{after_invest_valuation}"^^xsd:string ;
+                :before_invest_valuation "{before_invest_valuation}"^^xsd:string ;
+                :financing_round "{financing_round}"^^xsd:string .
+source      SELECT rid, entity_id, financing_date, currency,
+                   after_invest_valuation, before_invest_valuation, financing_round
+            FROM t_fin_ent_finance
+            WHERE rid IS NOT NULL
 
 mappingId   Funding-initiates
-target      data:enterprise/{enterprise_id} :initiates_event data:funding/{id} .
-source      SELECT id, enterprise_id FROM t_financing
+target      data:enterprise/{entity_id} :initiates_event data:funding/{rid} .
+source      SELECT rid, entity_id FROM t_fin_ent_finance
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   BoardMember-info
-target      data:director/{id} a :CompanyDirectorAndSupervisor ;
+target      data:director/{rid} a :CompanyDirectorAndSupervisor ;
                 :entity_name "{person_name}"^^xsd:string ;
-                :position "{position}"^^xsd:string ;
-                :person_rank "{position_kind}"^^xsd:string ;
+                :position "{title_name}"^^xsd:string ;
+                :person_rank "{person_rank}"^^xsd:string ;
                 :start_date "{start_date}"^^xsd:string .
-source      SELECT id, enterprise_id, person_name, position, position_kind, start_date
-            FROM t_board_member
+source      SELECT rid, entity_id, person_name, title_name, person_rank, start_date
+            FROM t_ipo_main_staff
+            WHERE rid IS NOT NULL
 
 mappingId   BoardMember-belongsToOrg
-target      data:director/{id} :belongsToOrg data:enterprise/{enterprise_id} .
-source      SELECT id, enterprise_id FROM t_board_member
+target      data:director/{rid} :belongsToOrg data:enterprise/{entity_id} .
+source      SELECT rid, entity_id FROM t_ipo_main_staff
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   TopManager-info
+target      data:manager/{rid} a :CompanyDirectorAndSupervisor ;
+                :entity_name "{person_name}"^^xsd:string ;
+                :position "{title_name}"^^xsd:string ;
+                :person_rank "{person_rank}"^^xsd:string ;
+                :start_date "{start_date}"^^xsd:string .
+source      SELECT rid, entity_id, person_name, title_name, person_rank, start_date
+            FROM t_ipo_top_manager
+            WHERE rid IS NOT NULL
+
+mappingId   TopManager-belongsToOrg
+target      data:manager/{rid} :belongsToOrg data:enterprise/{entity_id} .
+source      SELECT rid, entity_id FROM t_ipo_top_manager
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   Investment-info
-target      data:investment/{id} a :EnterpriseOutboundInvestment ;
-                :investee_name "{target_id}"^^xsd:string ;
-                :invest_amount "{invest_amount}"^^xsd:string ;
-                :shareholder_percent "{share_ratio}"^^xsd:string ;
-                :subscribed_date "{invest_date}"^^xsd:string ;
-                :is_ipo "{target_is_ipo}"^^xsd:string .
-source      SELECT id, investor_enterprise_id AS investor_id, target_enterprise_id AS target_id,
-                   invest_amount, share_ratio, invest_date, target_is_ipo
-            FROM t_investment
+target      data:investment/{rid} a :EnterpriseOutboundInvestment ;
+                :investee_name "{investee_name}"^^xsd:string ;
+                :invest_amount "{subscribed_capital_cny}"^^xsd:string ;
+                :shareholder_percent "{shareholder_percent}"^^xsd:string ;
+                :subscribed_date "{subscribed_date}"^^xsd:string ;
+                :is_ipo "{is_ipo}"^^xsd:string .
+source      SELECT rid, entity_id, investee_name, subscribed_capital_cny,
+                   shareholder_percent, subscribed_date, is_ipo
+            FROM t_biz_ent_invest
+            WHERE rid IS NOT NULL
 
 mappingId   Investment-initiates
-target      data:enterprise/{investor_id} :initiates_event data:investment/{id} .
-source      SELECT id, investor_enterprise_id AS investor_id FROM t_investment
+target      data:enterprise/{entity_id} :initiates_event data:investment/{rid} .
+source      SELECT rid, entity_id FROM t_biz_ent_invest
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 mappingId   Guarantee-info
-target      data:guarantee/{id} a :GuaranteeInfo ;
-                :主体名称 "{guarantor_name}"^^xsd:string ;
-                :担保方名称 "{guarantor_name}"^^xsd:string ;
-                :关联公司 "{guaranteed_id}"^^xsd:string ;
-                :担保开始日期 "{guarantee_date}"^^xsd:date ;
-                :担保方式 "{guarantee_type}"^^xsd:string ;
-                :币种代码 "CNY"^^xsd:string .
-source      SELECT g.id, g.guarantor_enterprise_id AS guarantor_id,
-                   g.guaranteed_enterprise_id AS guaranteed_id,
-                   COALESCE(e.name, g.guarantor_enterprise_id) AS guarantor_name,
-                   g.guarantee_date, g.guarantee_type, g.guarantee_amount
-            FROM t_guarantee g
-            LEFT JOIN t_enterprise_basic e ON e.id = g.guarantor_enterprise_id
+target      data:guarantee/{rid} a :GuaranteeInfo ;
+                :主体名称 "{guarantor_ename}"^^xsd:string ;
+                :担保方名称 "{guarantor_ename}"^^xsd:string ;
+                :关联公司 "{guarantored_ename}"^^xsd:string ;
+                :担保开始日期 "{guarantee_begin_dt}"^^xsd:string ;
+                :担保方式 "{guarantee_mode}"^^xsd:string ;
+                :币种代码 "{cry_cd}"^^xsd:string .
+source      SELECT rid, entity_id, guarantor_ename, guarantored_ename,
+                   guarantee_begin_dt, guarantee_mode, cry_cd, guarantee_amt
+            FROM t_ipo_guarantee
+            WHERE rid IS NOT NULL
 
 mappingId   Guarantee-initiates
-target      data:enterprise/{guarantor_id} :initiates_event data:guarantee/{id} .
-source      SELECT id, guarantor_enterprise_id AS guarantor_id FROM t_guarantee
+target      data:enterprise/{entity_id} :initiates_event data:guarantee/{rid} .
+source      SELECT rid, entity_id FROM t_ipo_guarantee
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
 
 ;; =============================================================================
-;; M2.05 派生属性映射 (8 视图)
-;; OWL 声明见 ontology/derived/derived_properties_v1.ttl
+;; M2.05 派生属性映射 (OBAC 闭包视图)
+;; MySQL 视图由 data/seed/16_obac_closure_views_mysql.sql 创建
 ;; =============================================================================
 
 ;; --- DEMO · Enterprise → createdBy → Agent ---
-;; v1 spec §11.4.2: 真实 OBAC 用 t_enterprise.created_by 字段；当前 seed 没有该字段，
-;; demo 用 v_belongs_to_org 派生：用户所属企业被视为 createdBy 该用户，命中 canView 规则。
-;; 真实部署应改为 SELECT id, created_by_username FROM t_enterprise_basic。
 mappingId   Demo-Enterprise-CreatedBy
 target      data:enterprise/{enterprise_id} <http://lanxiang.com/obac/ontology/v1#createdBy>
                                             data:agent/{username} .
@@ -188,47 +253,5 @@ source      SELECT dept_id, ancestor_dept_id, depth FROM v_dept_closure
 mappingId   Derived-BelongsToOrg
 target      data:user/{username} :belongsToOrgEnterprise data:enterprise/{enterprise_id} .
 source      SELECT username, enterprise_id FROM v_belongs_to_org
-
-;; --- v_share_path → :indirectlyHeldBy + :effectiveShareRatio + :shareChainDepth ---
-;; 注意：path_ids 数组不直接暴露（OBDA 不支持数组列）；前端如需路径详情，
-;; 可通过专门的 SQL endpoint 查 v_share_path
-mappingId   Derived-IndirectlyHeldBy
-target      data:enterprise/{descendant_id} :indirectlyHeldBy data:enterprise/{ancestor_id} ;
-                :effectiveShareRatio "{effective_ratio}"^^xsd:decimal ;
-                :shareChainDepth "{depth}"^^xsd:integer .
-source      SELECT descendant_id, ancestor_id,
-                   effective_ratio, depth
-            FROM v_share_path
-
-;; --- v_ultimate_controller → :hasUltimateController ---
-mappingId   Derived-UltimateController
-target      data:enterprise/{descendant_id} :hasUltimateController data:enterprise/{controller_id} ;
-                :ultimateControlRatio "{effective_ratio}"^^xsd:decimal .
-source      SELECT descendant_id, controller_id, effective_ratio FROM v_ultimate_controller
-
-;; --- v_common_shareholders → :sharesShareholderWith ---
-;; 折叠同 (a,b) 多 shareholder_name 行为单一三元组；combined_ratio 取链上最大
-mappingId   Derived-CommonShareholders
-target      data:enterprise/{enterprise_a} :sharesShareholderWith data:enterprise/{enterprise_b} ;
-                :combinedShareRatio "{max_combined_ratio}"^^xsd:decimal .
-source      SELECT enterprise_a, enterprise_b,
-                   MAX(combined_ratio) AS max_combined_ratio
-            FROM v_common_shareholders
-            GROUP BY enterprise_a, enterprise_b
-
-;; --- v_circular_holding → :inCircularHoldingWith ---
-mappingId   Derived-CircularHolding
-target      data:enterprise/{enterprise_a} :inCircularHoldingWith data:enterprise/{enterprise_b} ;
-                :circularHoldingLength "{cycle_length}"^^xsd:integer .
-source      SELECT enterprise_a, enterprise_b, cycle_length FROM v_circular_holding
-
-;; --- v_guarantee_chain → :indirectlyGuarantees (depth>=2; depth=1 已有 hasGuarantee 等价) ---
-mappingId   Derived-IndirectlyGuarantees
-target      data:enterprise/{originator_id} :indirectlyGuarantees data:enterprise/{debtor_id} ;
-                :guaranteeChainBottleneck "{min_amount}"^^xsd:decimal ;
-                :guaranteeChainDepth "{depth}"^^xsd:integer .
-source      SELECT originator_id, debtor_id, min_amount, depth
-            FROM v_guarantee_chain
-            WHERE depth >= 2
 
 ]]

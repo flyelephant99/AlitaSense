@@ -121,9 +121,14 @@ export async function chat(req: ChatRequest): Promise<ChatResponse> {
   if (!resp.ok) {
     let body: Partial<ApiError> = {};
     try {
-      body = await resp.json();
+      const text = await resp.text();
+      try {
+        body = text ? JSON.parse(text) : {};
+      } catch {
+        body = { error: text || `HTTP ${resp.status}` };
+      }
     } catch {
-      body = { error: await resp.text() };
+      body = { error: `HTTP ${resp.status}` };
     }
     const err: ApiError = {
       error: body.error ?? `HTTP ${resp.status}`,
@@ -147,3 +152,126 @@ export async function listUsers(): Promise<UsersResponse> {
   if (!resp.ok) throw new Error(`users http ${resp.status}`);
   return (await resp.json()) as UsersResponse;
 }
+
+// === Admin API (M3.05) ===
+
+export interface AdminRole {
+  id: string;
+  role_name: string;
+  scope_mode: string;
+  description: string | null;
+}
+
+export interface AdminUser {
+  username: string;
+  display_name: string;
+  initial_char: string;
+  description: string | null;
+  agent_iri: string | null;
+  is_default: boolean;
+  roles: string[];
+  depts: string[];
+}
+
+export interface AdminDept {
+  id: string;
+  dept_name: string;
+  parent_dept_id: string | null;
+  enterprise_id: string | null;
+  description: string | null;
+}
+
+export interface AdminRule {
+  id: string;
+  rule_name: string;
+  head_predicate: string;
+  body_json: BodyAtom[];
+  enabled: boolean;
+  description: string | null;
+}
+
+export interface ReloadResult {
+  reloaded: boolean;
+  users: number;
+  roles: number;
+  rules: number;
+}
+
+export type AtomType = "hasRole" | "inDept" | "hasAttribute" | "greaterThan" | "lessThan";
+
+export interface BodyAtom {
+  type: AtomType;
+  value: string;
+  [key: string]: unknown;
+}
+
+async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const resp = await fetch(`${BASE}${path}`, {
+    headers: { "Content-Type": "application/json", ..._userHeaders() },
+    ...init,
+  });
+  if (!resp.ok) {
+    const text = await resp.text().catch(() => "");
+    throw new Error(`${resp.status} ${text}`);
+  }
+  if (resp.status === 204) return undefined as T;
+  return resp.json() as Promise<T>;
+}
+
+export const adminApi = {
+  // roles
+  listRoles: () => adminFetch<AdminRole[]>("/admin/roles"),
+  createRole: (body: Omit<AdminRole, "description"> & { description?: string }) =>
+    adminFetch<AdminRole>("/admin/roles", { method: "POST", body: JSON.stringify(body) }),
+  updateRole: (id: string, body: Partial<AdminRole>) =>
+    adminFetch<AdminRole>(`/admin/roles/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteRole: (id: string) =>
+    adminFetch<void>(`/admin/roles/${id}`, { method: "DELETE" }),
+  getDenyList: (roleId: string) =>
+    adminFetch<string[]>(`/admin/roles/${roleId}/deny_list`),
+  setDenyList: (roleId: string, iris: string[]) =>
+    adminFetch<string[]>(`/admin/roles/${roleId}/deny_list`, {
+      method: "PUT",
+      body: JSON.stringify({ predicate_iris: iris }),
+    }),
+
+  // users
+  listAdminUsers: () => adminFetch<AdminUser[]>("/admin/users"),
+  createAdminUser: (body: Omit<AdminUser, "roles" | "depts">) =>
+    adminFetch<AdminUser>("/admin/users", { method: "POST", body: JSON.stringify(body) }),
+  updateAdminUser: (username: string, body: Partial<AdminUser>) =>
+    adminFetch<AdminUser>(`/admin/users/${username}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteAdminUser: (username: string) =>
+    adminFetch<void>(`/admin/users/${username}`, { method: "DELETE" }),
+  assignRole: (username: string, roleId: string) =>
+    adminFetch<unknown>(`/admin/users/${username}/roles`, {
+      method: "POST",
+      body: JSON.stringify({ role_id: roleId }),
+    }),
+  removeRole: (username: string, roleId: string) =>
+    adminFetch<void>(`/admin/users/${username}/roles/${roleId}`, { method: "DELETE" }),
+
+  // departments
+  listDepts: () => adminFetch<AdminDept[]>("/admin/departments"),
+  createDept: (body: AdminDept) =>
+    adminFetch<AdminDept>("/admin/departments", { method: "POST", body: JSON.stringify(body) }),
+  updateDept: (id: string, body: Partial<AdminDept>) =>
+    adminFetch<AdminDept>(`/admin/departments/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteDept: (id: string) =>
+    adminFetch<void>(`/admin/departments/${id}`, { method: "DELETE" }),
+
+  // predicates
+  listPredicates: () => adminFetch<{ iri: string; local_name: string }[]>("/admin/predicates"),
+
+  // rules
+  listRules: () => adminFetch<AdminRule[]>("/admin/rules"),
+  createRule: (body: Omit<AdminRule, "id">) =>
+    adminFetch<AdminRule>("/admin/rules", { method: "POST", body: JSON.stringify(body) }),
+  updateRule: (id: string, body: Partial<AdminRule>) =>
+    adminFetch<AdminRule>(`/admin/rules/${id}`, { method: "PUT", body: JSON.stringify(body) }),
+  deleteRule: (id: string) =>
+    adminFetch<void>(`/admin/rules/${id}`, { method: "DELETE" }),
+
+  // reload
+  reload: () => adminFetch<ReloadResult>("/admin/reload", { method: "POST" }),
+};

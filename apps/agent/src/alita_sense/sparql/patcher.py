@@ -71,6 +71,7 @@ def patch_sparql(
     resource_var: str = "e",
     masked_predicates: frozenset[str] | None = None,
     mask_token: str = "●●●●",
+    inject_ownership: bool = True,
 ) -> PatchResult:
     """注入 OBAC 约束 + 字段脱敏到 SPARQL。
 
@@ -82,6 +83,8 @@ def patch_sparql(
         resource_var: 原 SPARQL 中代表受保护资源的变量名（不带 ?）
         masked_predicates: 当前 user scope 之外的属性 IRI 集合，命中将脱敏
         mask_token: 脱敏 token，默认 ●●●●
+        inject_ownership: 是否注入资源级 canView UNION pattern（默认 True）；
+            deny_list 用户只需字段脱敏，传 False 跳过步骤 1-3。
 
     Returns:
         PatchResult（含 patched sparql + 元数据）
@@ -96,24 +99,29 @@ def patch_sparql(
 
     masked = frozenset(masked_predicates or ())
 
-    # --- Step 1: 编译 OBAC pattern ---
-    try:
-        compiled = compile_predicate(
-            library,
-            permission_verb,
-            subject_var="_obac_agent",   # 内部固定名，避免与原 SPARQL 撞
-            object_var=resource_var,
-        )
-    except SWRLCompileError as e:
-        raise PatchError(f"OBAC compile failed: {e}") from e
+    if inject_ownership:
+        # --- Step 1: 编译 OBAC pattern ---
+        try:
+            compiled = compile_predicate(
+                library,
+                permission_verb,
+                subject_var="_obac_agent",   # 内部固定名，避免与原 SPARQL 撞
+                object_var=resource_var,
+            )
+        except SWRLCompileError as e:
+            raise PatchError(f"OBAC compile failed: {e}") from e
 
-    pattern = compiled.pattern
+        pattern = compiled.pattern
 
-    # --- Step 2: ?_obac_agent → agent IRI 字面量 ---
-    pattern_with_iri = _substitute_var_with_iri(pattern, "_obac_agent", agent_iri)
+        # --- Step 2: ?_obac_agent → agent IRI 字面量 ---
+        pattern_with_iri = _substitute_var_with_iri(pattern, "_obac_agent", agent_iri)
 
-    # --- Step 3: 注入到 WHERE 块 ---
-    patched = _inject_into_where(sparql, pattern_with_iri, permission_verb)
+        # --- Step 3: 注入到 WHERE 块 ---
+        patched = _inject_into_where(sparql, pattern_with_iri, permission_verb)
+        obac_pattern = pattern_with_iri
+    else:
+        patched = sparql
+        obac_pattern = ""
 
     # --- Step 4: 字段脱敏 ---
     if masked:
@@ -121,7 +129,7 @@ def patch_sparql(
 
     return PatchResult(
         sparql=patched,
-        obac_pattern=pattern_with_iri,
+        obac_pattern=obac_pattern,
         permission_verb=permission_verb,
         agent_iri=agent_iri,
         masked_predicates=tuple(sorted(masked)),
