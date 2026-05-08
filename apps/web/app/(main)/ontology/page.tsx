@@ -1516,7 +1516,7 @@ function Toolbar({
 }) {
   return (
     <div
-      className="absolute top-4 right-4 flex items-center gap-1 px-1.5 py-1.5 rounded-lg z-10"
+      className="absolute bottom-4 left-4 flex items-center gap-1 px-1.5 py-1.5 rounded-lg z-10"
       style={{
         background: "var(--bg-glass)",
         border: "1px solid var(--border-faint)",
@@ -1625,7 +1625,7 @@ function IconFit() {
 function DepthLegend() {
   return (
     <div
-      className="absolute bottom-4 left-4 flex items-center gap-3 px-3 py-2 rounded-lg z-10"
+      className="absolute bottom-16 left-4 flex items-center gap-3 px-3 py-2 rounded-lg z-10"
       style={{
         background: "var(--bg-glass)",
         border: "1px solid var(--border-faint)",
@@ -1659,7 +1659,7 @@ function DepthLegend() {
 function RelationLegend() {
   return (
     <div
-      className="absolute bottom-4 left-4 flex items-center gap-3 px-3 py-2 rounded-lg z-10"
+      className="absolute bottom-16 left-4 flex items-center gap-3 px-3 py-2 rounded-lg z-10"
       style={{
         background: "var(--bg-glass)",
         border: "1px solid var(--border-faint)",
