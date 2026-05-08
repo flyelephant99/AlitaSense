@@ -1523,21 +1523,31 @@ function Toolbar({
         backdropFilter: "blur(8px)",
       }}
     >
-      <ToolBtn onClick={onZoomOut} title="缩小">−</ToolBtn>
-      <button
-        onClick={onReset}
-        className="px-2 h-7 rounded text-[10px] hover:opacity-100 opacity-85 transition-opacity"
+      <ToolBtn onClick={onZoomOut} title="缩小 (滚轮)">
+        <IconZoomOut />
+      </ToolBtn>
+      <span
+        className="px-1.5 text-[10px] tabular-nums select-none"
         style={{
-          background: "var(--bg-card)",
           color: "var(--text-tertiary)",
           fontFamily: "var(--font-jetbrains), monospace",
-          minWidth: 44,
+          minWidth: 36,
+          textAlign: "center",
         }}
-        title="重置"
       >
         {Math.round(k * 100)}%
-      </button>
-      <ToolBtn onClick={onZoomIn} title="放大">+</ToolBtn>
+      </span>
+      <ToolBtn onClick={onZoomIn} title="放大 (滚轮)">
+        <IconZoomIn />
+      </ToolBtn>
+      <span
+        className="w-px h-4 mx-0.5"
+        style={{ background: "var(--border-faint)" }}
+        aria-hidden
+      />
+      <ToolBtn onClick={onReset} title="自动居中 / 适应窗口">
+        <IconFit />
+      </ToolBtn>
     </div>
   );
 }
@@ -1553,11 +1563,62 @@ function ToolBtn({
     <button
       onClick={onClick}
       title={title}
-      className="w-7 h-7 grid place-items-center rounded text-[14px] hover:opacity-100 opacity-85 transition-opacity"
-      style={{ background: "var(--bg-card)", color: "var(--text-tertiary)" }}
+      aria-label={title}
+      className="w-7 h-7 grid place-items-center rounded hover:opacity-100 opacity-85 transition-opacity"
+      style={{ background: "var(--bg-card)", color: "var(--text-secondary)" }}
     >
       {children}
     </button>
+  );
+}
+
+// ─── Toolbar icons ───────────────────────────────────────────────────────────
+
+function IconZoomIn() {
+  return (
+    <svg
+      width="14" height="14" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      <line x1="11" y1="8" x2="11" y2="14" />
+      <line x1="8" y1="11" x2="14" y2="11" />
+    </svg>
+  );
+}
+
+function IconZoomOut() {
+  return (
+    <svg
+      width="14" height="14" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden
+    >
+      <circle cx="11" cy="11" r="7" />
+      <line x1="21" y1="21" x2="16.65" y2="16.65" />
+      <line x1="8" y1="11" x2="14" y2="11" />
+    </svg>
+  );
+}
+
+function IconFit() {
+  // 四角向内的 maximize 图标 —— 表示"适应/居中"
+  return (
+    <svg
+      width="14" height="14" viewBox="0 0 24 24"
+      fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M8 3H5a2 2 0 0 0-2 2v3" />
+      <path d="M21 8V5a2 2 0 0 0-2-2h-3" />
+      <path d="M3 16v3a2 2 0 0 0 2 2h3" />
+      <path d="M16 21h3a2 2 0 0 0 2-2v-3" />
+    </svg>
   );
 }
 
