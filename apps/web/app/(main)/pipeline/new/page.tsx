@@ -95,9 +95,9 @@ export default function MappingWizard() {
       .catch((e) => setError(String(e)));
   }, [selectedSourceId]);
 
-  // 跑 AI 推断
-  const runAlign = async (table: string, targetClassIri?: string | null) => {
-    if (!selectedSourceId) return;
+  // 跑 AI 推断 · 返回 true 表示成功
+  const runAlign = async (table: string, targetClassIri?: string | null): Promise<boolean> => {
+    if (!selectedSourceId) return false;
     setAligning(true);
     setError(null);
     try {
@@ -118,8 +118,15 @@ export default function MappingWizard() {
       setDraftSubject(res.subject_template);
       setDraftClassIri(res.suggested_class?.iri || null);
       setDraftClassLocal(res.suggested_class?.local || null);
+      return true;
     } catch (e) {
-      setError(String(e));
+      const msg = String(e);
+      if (/connect|2003|10.99/i.test(msg)) {
+        setError("数据库不可达 —— 请检查 VPN / 内网连接，或前往「数据源」测试连接");
+      } else {
+        setError(msg);
+      }
+      return false;
     } finally {
       setAligning(false);
     }
@@ -132,11 +139,14 @@ export default function MappingWizard() {
         return;
       }
       if (!alignResult || alignResult.table !== selectedTable) {
-        await runAlign(selectedTable, initialTargetClass);
+        const ok = await runAlign(selectedTable, initialTargetClass);
+        if (!ok) {
+          // align 失败 → 不切 phase，停在 1 让用户看清错误
+          return;
+        }
       }
     }
     if (p === 3) {
-      // 用 accepted POs 和当前 draft 序列化 OBDA
       await regenerateOBDA();
     }
     setPhase(p);
@@ -205,6 +215,13 @@ export default function MappingWizard() {
     <div className="flex flex-col flex-1 min-h-0" style={{ background: "var(--bg-void)" }}>
       <Header phase={phase} table={selectedTable} className_={draftClassLocal} />
       <Stepper phase={phase} onGo={goPhase} />
+      {error && (
+        <ErrorBanner
+          message={error}
+          onRetry={selectedTable ? () => runAlign(selectedTable, initialTargetClass) : null}
+          onClose={() => setError(null)}
+        />
+      )}
 
       <div className="flex-1 overflow-hidden min-h-0 relative">
         {phase === 1 && (
@@ -1552,6 +1569,81 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
       style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-jetbrains), monospace" }}
     >
       {children}
+    </div>
+  );
+}
+
+function ErrorBanner({
+  message, onRetry, onClose,
+}: {
+  message: string;
+  onRetry: (() => void) | null;
+  onClose: () => void;
+}) {
+  const isDbError = /数据库|connect|2003|10\.99/i.test(message);
+  return (
+    <div
+      className="px-6 py-3 border-b flex items-center gap-3"
+      style={{
+        borderColor: "rgba(244,114,182,0.30)",
+        background: "linear-gradient(90deg,rgba(244,114,182,0.10),rgba(167,139,250,0.05))",
+      }}
+    >
+      <span style={{ color: "#F472B6", fontSize: 16 }}>⚠</span>
+      <div className="flex-1 min-w-0">
+        <div
+          className="text-[12.5px]"
+          style={{ color: "var(--text-primary)", fontFamily: isDbError ? "inherit" : "var(--font-jetbrains), monospace" }}
+        >
+          {message}
+        </div>
+        {isDbError && (
+          <div
+            className="text-[11px] mt-0.5"
+            style={{ color: "var(--text-tertiary)" }}
+          >
+            常见原因：VPN 未连接 · MySQL 实例 down · 防火墙阻断 · 数据源密码错误
+          </div>
+        )}
+      </div>
+      <div className="flex items-center gap-2 shrink-0">
+        {isDbError && (
+          <a
+            href="/sources"
+            className="px-3 py-1.5 rounded text-[11.5px] transition-opacity hover:opacity-90"
+            style={{
+              background: "var(--bg-card)",
+              color: "var(--text-secondary)",
+              border: "1px solid var(--border-faint)",
+              fontFamily: "var(--font-jetbrains), monospace",
+            }}
+          >
+            前往「数据源」测试 →
+          </a>
+        )}
+        {onRetry && (
+          <button
+            onClick={onRetry}
+            className="px-3 py-1.5 rounded text-[11.5px] transition-opacity hover:opacity-90"
+            style={{
+              background: "rgba(244,114,182,0.16)",
+              color: "#F472B6",
+              border: "1px solid rgba(244,114,182,0.34)",
+              fontFamily: "var(--font-jetbrains), monospace",
+            }}
+          >
+            ↻ 重试
+          </button>
+        )}
+        <button
+          onClick={onClose}
+          className="w-7 h-7 grid place-items-center rounded text-[14px] transition-opacity hover:opacity-100 opacity-65"
+          style={{ color: "var(--text-tertiary)" }}
+          title="关闭"
+        >
+          ×
+        </button>
+      </div>
     </div>
   );
 }
