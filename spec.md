@@ -1,6 +1,6 @@
 # Spec: AlitaSense — 基于本体的智能问数 Agent
 
-> **状态：** Draft v0.4
+> **状态：** Draft v0.5
 > **范围：** v1 产品原型（Prototype Validation），目标是跑通完整闭环并验证 LLM + OWL 2 QL + Ontop + OBAC 路径可行
 > **隶属：** 蓝象 AI 可信数据空间子模块
 
@@ -420,6 +420,77 @@ Agent (Python · httpx) ──POST /sparql──→ Ontop (JVM :8080) ──JDBC
 - Few-shot 按域分目录（v1 `ontology/examples/business/`）
 - `LLMProvider` 抽象已就位
 
+### 12.4 存储架构 · 纯虚拟化无物化（v0.5 新增）
+
+**核心决策：AlitaSense 是 OBDA 范式，工商数据零物理冗余。**
+
+#### 三类工件，三处存储
+
+| 工件 | 形态 | 存储位置 | 大小量级 | 生命周期 |
+|---|---|---|---|---|
+| **TBox**（本体类层级 + 属性 schema） | Turtle 文本文件 | repo `tests/蓝象工商数据0503.ttl` → docker `/opt/ontop/input/ontology.ttl` | ~109 KB | Ontop 启动时读入 JVM 内存，不持久化为三元组 |
+| **R2RML/OBDA 映射** | OBDA 文本文件（Ontop 原生格式） | repo `apps/ontop/mapping.obda` → docker `/opt/ontop/input/mapping.obda` | ~12 KB / 28 TriplesMap | 同 TBox，启动时加载到内存 |
+| **ABox（实例三元组）** | **不存在** | — | 0 KB | 不会持久化；每次 SPARQL 查询时由 Ontop 按 mapping 即时改写 SQL，从结果集临时构造 binding，查完即丢 |
+| **底层工商数据** | MySQL 表 | `10.99.83.13:3306/lanxiang`（38M+ 行） | GB 量级 | 蓝象既有数据资产，AlitaSense 只读 |
+
+#### 数据流
+
+```
+NL 问题 → LLM → SPARQL
+                  ↓
+               Ontop (JVM 内存中持有 TBox + mapping)
+                  ↓ 按 R2RML 改写 + OWL 2 QL 类层级推理
+               SQL
+                  ↓ JDBC
+               MySQL（蓝象工商表）
+                  ↓ 行集
+               Ontop 包装为 RDF binding
+                  ↓
+               Agent → 前端
+```
+
+**关键不变量**：
+- 那 38M 行工商数据**只存在 MySQL**
+- 三元组（如 `:enterprise/X a :Enterprise`）**从未被实体化**——它们是"虚拟"的，每次查询时按需构造
+- 改一行 MySQL 数据，下次查询立刻反映出来（无 ETL 同步窗口）
+- 容器层除 MySQL 外**没有任何持久化卷** —— Ontop / Agent / Web 均无状态
+
+**为什么选纯虚拟化**：
+- 蓝象数据资产已经在生产数据库里，再做物化（dump 进 Fuseki/Virtuoso）= 多一份冗余 + 永远滞后的副本 + 一条新的 ETL 流水线
+- AlitaSense 定位是"Agent 层"，不应当成为蓝象的数据二级仓库
+- OWL 2 QL profile 限制下，OBDA 改写的复杂度仍是 AC⁰，性能可控
+- 真出现性能瓶颈，渐进式物化路径已就位（§10.1 PG/MySQL 视图 + R2RML 派生属性，无需引第二个数据库）
+
+#### 显式拒绝的方案
+
+> **不引入** Apache Jena / Apache Fuseki / Virtuoso / GraphDB / Stardog / Blazegraph 等任何 triple store。
+
+理由：物化会带来 (a) 容量翻倍 (b) 实时性丢失 (c) 多一套需要维护的存储 (d) 与"轻量 Agent"的产品定位冲突。
+
+### 12.5 Ontop 工具链复用边界（v0.5 新增）
+
+Ontop 5.5.0 容器内自带完整的 R2RML/OBDA 处理工具链：
+
+| 能力 | Ontop CLI 子命令 | AlitaSense 复用策略 |
+|---|---|---|
+| **运行时改写**（SPARQL → SQL） | `ontop endpoint`（已用） | ✅ 完全依赖 |
+| 映射格式转换 | `ontop mapping to-r2rml` / `to-obda` | v2 export 功能（用户要 W3C R2RML 时调用一次） |
+| 映射美化 | `ontop mapping pretty-r2rml` | v2 编辑器保存时美化 |
+| **从 DB schema 反推映射** | `ontop bootstrap` | **v2 智能特性**：覆盖率 Gap 区点击未映射类 → CLI 生成骨架 mapping → LLM 精修 → 落盘 |
+| 映射 + 本体语法校验 | `ontop validate` | v2 编辑器保存前调用 |
+| DB schema 提取 | `ontop extract-db-metadata` | v2 改善列类型推断 |
+| 物化（一次性导出三元组） | `ontop materialize` | 不使用（违反 §12.4 决策） |
+
+**v1 选择**：智能数据管道页（M5）的元数据解析仍用 Python 自研轻量 OBDA 解析器（在 `apps/agent/src/alita_sense/api/pipeline.py`）。
+
+**理由**：
+- 我们的解析器只覆盖**可视化所需子集**（subject template / class / PO pairs / source SQL）
+- 零依赖、零 JVM 子进程开销、毫秒响应
+- 文件本身就是单一事实源（Ontop 和我们读同一个 `mapping.obda`）
+- Ontop 不暴露 mapping 元数据 HTTP API（已实测：`/api/mappings` 等候选路径全 404；只有 `/sparql` 是 JVM 提供的）
+
+**v2 升级路径**：当用户需要"AI 推断映射 / 一键校验 / 导出 W3C R2RML"等能力时，调用 Ontop CLI 子进程（一次性 JVM 启动可接受），不重写已有的解析器。
+
 ---
 
 ## Changelog
@@ -430,3 +501,4 @@ Agent (Python · httpx) ──POST /sparql──→ Ontop (JVM :8080) ──JDBC
 | 2026-05-05 | v0.2 | 关闭 6 个 Open Questions；Golden 集 50→30 题；新增 §10 股东穿透 + SWRL 执行的设计决策；Boundaries 加 OBAC 规则源单一约束 |
 | 2026-05-05 | v0.3 | 关闭 Q7-9（CSV/MySQL、OBAC 完整方案、YAML 动词库）；标记 OBAC v3 与 OWL 2 QL profile 冲突并给出落地方案；新增 §11 OBAC 模型集成；Boundaries 加 profile 校验与禁止非 QL axiom |
 | 2026-05-05 | v0.4 | 新增 §12 集成架构：Ontop 用官方 Docker 镜像；Agent ↔ Ontop 走 HTTP SPARQL（非 MCP/Skill）；v1 不引入 Skill 但留 v2 seam |
+| 2026-05-08 | v0.5 | §12 增 12.4 存储架构（纯虚拟化无物化，显式拒绝 triple store）+ 12.5 Ontop 工具链复用边界（v1 自研轻量解析器，v2 调 CLI 用 bootstrap/validate/to-r2rml） |
