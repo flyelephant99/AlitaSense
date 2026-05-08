@@ -141,13 +141,73 @@ function Step({ step }: { step: ChainStep }) {
   );
 }
 
+const _KEY_LABELS: Record<string, string> = {
+  bypass: "权限模式",
+  scope_mode: "访问范围",
+  permission_verb: "权限谓词",
+  agent_iri: "Agent IRI",
+  masked_predicates: "脱敏字段",
+  mask_token: "脱敏符号",
+  user: "用户名",
+  user_role: "角色",
+  user_display_name: "显示名",
+  intent: "意图分类",
+};
+
+const _FIELD_LABELS: Record<string, (v: unknown) => { text: string; color: string }> = {
+  bypass: (v) =>
+    v === true
+      ? { text: "管理员直通（跳过权限检查）", color: "#FBBF24" }
+      : { text: "权限规则已注入", color: "#34D399" },
+  scope_mode: (v) => {
+    if (v === "all_predicates") return { text: "全字段模式（管理员）", color: "#FBBF24" };
+    if (v === "deny_list") return { text: "字段黑名单模式（仅脱敏）", color: "#4DD6FF" };
+    return { text: String(v), color: "var(--text-primary)" };
+  },
+  masked_predicates: (v) => {
+    const arr = Array.isArray(v) ? v as string[] : [];
+    if (arr.length === 0) return { text: "无（全字段可见）", color: "#34D399" };
+    const names = arr.map((iri) => iri.split(/[/#]/).pop() ?? iri);
+    return { text: `${arr.length} 个：${names.join("、")}`, color: "#FB7185" };
+  },
+  intent: (v) => {
+    if (v === "DATA") return { text: "DATA（数据查询）", color: "#34D399" };
+    if (v === "CHAT") return { text: "CHAT（对话回答）", color: "#4DD6FF" };
+    return { text: String(v), color: "var(--text-primary)" };
+  },
+};
+
+function _renderValue(key: string, v: unknown): string {
+  const handler = _FIELD_LABELS[key];
+  if (handler) return handler(v).text;
+  if (v == null) return "(null)";
+  if (Array.isArray(v)) return v.length === 0 ? "[]" : JSON.stringify(v);
+  if (typeof v === "object") return JSON.stringify(v);
+  return String(v);
+}
+
+function _valueColor(key: string, v: unknown): string {
+  const handler = _FIELD_LABELS[key];
+  if (handler) return handler(v).color;
+  if (v === true || (typeof v === "string" && v.includes("✓"))) return "#34D399";
+  if (v === false || (typeof v === "string" && v.includes("✗"))) return "#FB7185";
+  if (key.includes("iri") || key.includes("model")) return "#8B5CF6";
+  return "var(--text-primary)";
+}
+
 function DetailRows({ detail }: { detail: Record<string, unknown> }) {
-  // 抽 sparql / sql 等代码块单独 pre 显示
-  const codeKeys = ["sparql", "sql"] as const;
+  // 抽代码块单独 pre 显示
+  const codeKeys = ["sparql", "sql", "patched_sparql", "obac_pattern_preview"] as const;
   const codeEntries = codeKeys
     .map((k) => [k, detail[k]] as const)
     .filter(([, v]) => typeof v === "string" && (v as string).trim().length > 0) as [string, string][];
-  const otherEntries = Object.entries(detail).filter(([k]) => !codeKeys.includes(k as (typeof codeKeys)[number]));
+  // 隐藏空字符串字段和空数组
+  const otherEntries = Object.entries(detail).filter(([k, v]) => {
+    if (codeKeys.includes(k as (typeof codeKeys)[number])) return false;
+    if (v === "" || v === null || v === undefined) return false;
+    if (Array.isArray(v) && v.length === 0 && k !== "masked_predicates") return false;
+    return true;
+  });
 
   return (
     <div className="mt-[10px] pt-[10px] border-t border-dashed text-[12.5px]" style={{ borderColor: "var(--border-faint)" }}>
@@ -157,13 +217,13 @@ function DetailRows({ detail }: { detail: Record<string, unknown> }) {
             className="text-[11px] tracking-wide"
             style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
           >
-            {k}
+            {_KEY_LABELS[k] ?? k}
           </span>
           <span
             className="text-[12px] break-all"
             style={{ fontFamily: "var(--font-jetbrains), monospace", color: _valueColor(k, v) }}
           >
-            {_renderValue(v)}
+            {_renderValue(k, v)}
           </span>
         </div>
       ))}
@@ -174,27 +234,13 @@ function DetailRows({ detail }: { detail: Record<string, unknown> }) {
             className="text-[10px] tracking-wider uppercase mb-1"
             style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
           >
-            {k}
+            {k === "patched_sparql" ? "注入后 SPARQL" : k === "obac_pattern_preview" ? "OBAC 注入片段" : k}
           </div>
           <pre>{v}</pre>
         </div>
       ))}
     </div>
   );
-}
-
-function _renderValue(v: unknown): string {
-  if (v == null) return "(null)";
-  if (Array.isArray(v)) return v.length === 0 ? "[]" : JSON.stringify(v);
-  if (typeof v === "object") return JSON.stringify(v);
-  return String(v);
-}
-
-function _valueColor(key: string, v: unknown): string {
-  if (v === true || (typeof v === "string" && v.includes("✓"))) return "#34D399";
-  if (v === false || (typeof v === "string" && v.includes("✗"))) return "#FB7185";
-  if (key.includes("iri") || key.includes("model")) return "#8B5CF6";
-  return "var(--text-primary)";
 }
 
 function Stat({ num, label }: { num: number | string; label: string }) {

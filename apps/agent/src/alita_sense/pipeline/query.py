@@ -60,6 +60,7 @@ class PipelineResult:
     llm_usage: LLMUsage
     raw_sparql: str = ""            # LLM 原生输出（OBAC 注入前），便于审计
     user: User | None = None        # 当前用户（OBAC 启用时）
+    answer: str = ""                # 非数据查询时的自然语言回答（CHAT 路径）
 
     @property
     def total_ms(self) -> int:
@@ -131,6 +132,7 @@ class QueryPipeline:
         obac_library: OBACLibrary | None = None,
         permission_verb: str = "canView",
         resource_var: str = "e",
+        llm_provider: Any | None = None,
     ) -> None:
         """
         Args:
@@ -141,6 +143,7 @@ class QueryPipeline:
             obac_library: OBAC 谓词库（M2.06）；None 时禁用 OBAC
             permission_verb: 注入的权限动词（默认 canView）
             resource_var: 原 SPARQL 中代表资源的变量名（默认 "e"）
+            llm_provider: 原始 LLM provider（用于意图分类 + 对话回答）
         """
         self._generator = generator
         self._tbox = tbox
@@ -149,6 +152,7 @@ class QueryPipeline:
         self._obac_library = obac_library
         self._permission_verb = permission_verb
         self._resource_var = resource_var
+        self._llm_provider = llm_provider
 
     @property
     def obac_enabled(self) -> bool:
@@ -175,6 +179,46 @@ class QueryPipeline:
 
         chain: list[ChainStep] = []
 
+        # ---------------- STEP 0 · INTENT ----------------
+        if self._llm_provider is not None and hasattr(self._llm_provider, "classify_intent"):
+            t_intent = time.perf_counter()
+            intent = await self._llm_provider.classify_intent(question)
+            intent_ms = int((time.perf_counter() - t_intent) * 1000)
+            chain.append(ChainStep(
+                step_no=1,
+                kind="INTENT",
+                title="意图分类",
+                summary=f"intent={intent}",
+                elapsed_ms=intent_ms,
+                detail={"intent": intent, "question": question},
+            ))
+
+            if intent == "CHAT":
+                t_chat = time.perf_counter()
+                chat_gen = await self._llm_provider.generate_chat(question)
+                chat_ms = int((time.perf_counter() - t_chat) * 1000)
+                chain.append(ChainStep(
+                    step_no=2,
+                    kind="CHAT",
+                    title="对话回答",
+                    summary=f"LLM 输出 {chat_gen.usage.completion_tokens} tokens",
+                    elapsed_ms=chat_ms,
+                    detail={
+                        "model": chat_gen.usage.model,
+                        "tokens_in": chat_gen.usage.prompt_tokens,
+                        "tokens_out": chat_gen.usage.completion_tokens,
+                    },
+                ))
+                empty_results = SPARQLResults(head=(), bindings=(), elapsed_ms=0)
+                return PipelineResult(
+                    question=question,
+                    sparql="",
+                    results=empty_results,
+                    chain=tuple(chain),
+                    llm_usage=chat_gen.usage,
+                    answer=chat_gen.text,
+                )
+
         # ---------------- STEP 1 · GENERATE ----------------
         t0 = time.perf_counter()
         try:
@@ -188,7 +232,7 @@ class QueryPipeline:
             raise PipelineGenerationError(str(e)) from e
 
         chain.append(ChainStep(
-            step_no=1,
+            step_no=len(chain) + 1,
             kind="GENERATE",
             title="SPARQL 生成",
             summary=(

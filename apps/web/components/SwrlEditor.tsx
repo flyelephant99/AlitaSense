@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus, Trash2, GripVertical } from "lucide-react";
-import type { AtomType, BodyAtom } from "../lib/api";
+import type { AtomType, BodyAtom, AdminRole, AdminDept } from "../lib/api";
 
 export type { AtomType, BodyAtom };
 
@@ -41,11 +41,15 @@ export function SwrlEditor({
   onSave,
   onCancel,
   saving,
+  roles = [],
+  depts = [],
 }: {
   initial: SwrlRuleForm;
   onSave: (form: SwrlRuleForm) => void;
   onCancel: () => void;
   saving: boolean;
+  roles?: AdminRole[];
+  depts?: AdminDept[];
 }) {
   const [form, setForm] = useState<SwrlRuleForm>(initial);
 
@@ -165,13 +169,39 @@ export function SwrlEditor({
                 </option>
               ))}
             </select>
-            <input
-              value={atom.value}
-              onChange={(e) => updateAtom(idx, { value: e.target.value })}
-              placeholder={ATOM_PLACEHOLDER[atom.type]}
-              className="flex-1 px-2 py-1 rounded text-xs"
-              style={inputStyle}
-            />
+            {atom.type === "hasRole" ? (
+              <select
+                value={atom.value}
+                onChange={(e) => updateAtom(idx, { value: e.target.value })}
+                className="flex-1 px-2 py-1 rounded text-xs"
+                style={inputStyle}
+              >
+                <option value="">选择角色…</option>
+                {roles.map((r) => (
+                  <option key={r.id} value={r.id}>{r.role_name} ({r.id})</option>
+                ))}
+              </select>
+            ) : atom.type === "inDept" ? (
+              <select
+                value={atom.value}
+                onChange={(e) => updateAtom(idx, { value: e.target.value })}
+                className="flex-1 px-2 py-1 rounded text-xs"
+                style={inputStyle}
+              >
+                <option value="">选择部门…</option>
+                {depts.map((d) => (
+                  <option key={d.id} value={d.id}>{d.dept_name} ({d.id})</option>
+                ))}
+              </select>
+            ) : (
+              <input
+                value={atom.value}
+                onChange={(e) => updateAtom(idx, { value: e.target.value })}
+                placeholder={ATOM_PLACEHOLDER[atom.type]}
+                className="flex-1 px-2 py-1 rounded text-xs"
+                style={inputStyle}
+              />
+            )}
             <button
               onClick={() => removeAtom(idx)}
               className="opacity-40 hover:opacity-100 hover:text-red-400 transition-all shrink-0"
@@ -202,7 +232,7 @@ export function SwrlEditor({
       </label>
 
       {/* 操作按钮 */}
-      <div className="flex gap-2 justify-end pt-2">
+      <div className="flex gap-2 justify-end pt-2 pr-16">
         <button
           onClick={onCancel}
           className="px-4 py-2 rounded text-sm"

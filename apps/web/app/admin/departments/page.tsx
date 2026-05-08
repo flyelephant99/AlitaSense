@@ -150,13 +150,13 @@ function CreateDeptModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [form, setForm] = useState<AdminDept>({
-    id: "",
+  const [form, setForm] = useState<AdminDept>(() => ({
+    id: "dept_" + Date.now().toString().slice(-6),
     dept_name: "",
     parent_dept_id: null,
     enterprise_id: null,
-    description: null,
-  });
+    description: "",
+  }));
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -186,15 +186,6 @@ function CreateDeptModal({
         style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
       >
         <h2 className="font-semibold">新建部门</h2>
-        <div className="space-y-1">
-          <label className="text-xs opacity-60">id</label>
-          <input
-            value={form.id}
-            onChange={(e) => setForm({ ...form, id: e.target.value })}
-            className="w-full px-3 py-2 rounded text-sm"
-            style={inputStyle}
-          />
-        </div>
         <div className="space-y-1">
           <label className="text-xs opacity-60">dept_name</label>
           <input

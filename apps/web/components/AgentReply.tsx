@@ -65,7 +65,8 @@ export default function AgentReply({ response }: { response: ChatResponse }) {
               className="ml-auto pr-[6px] text-[11px] tracking-wide"
               style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
             >
-              耗时 <b style={{ color: "#4DD6FF", fontWeight: 500 }}>{response.total_ms}ms</b> · {response.row_count} 行
+              耗时 <b style={{ color: "#4DD6FF", fontWeight: 500 }}>{response.total_ms}ms</b>
+              {response.answer ? " · 对话" : ` · ${response.row_count} 行`}
             </div>
           </div>
 
@@ -114,6 +115,14 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 }
 
 function AnswerView({ response }: { response: ChatResponse }) {
+  if (response.answer) {
+    return (
+      <p className="text-[14.5px] leading-relaxed whitespace-pre-wrap" style={{ color: "var(--text-primary)" }}>
+        {response.answer}
+      </p>
+    );
+  }
+
   const path = tryParsePathResponse(response.columns, response.table);
 
   return (

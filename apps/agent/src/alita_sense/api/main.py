@@ -40,6 +40,7 @@ from ..pipeline.query import (
 from ..sparql.generator import SPARQLGenerator
 from ..users.store import UserStore
 from .admin import router as admin_router
+from .ontology import router as ontology_router
 from .auth import HEADER_NAME, AuthError
 from .schemas import (
     ChainStepDTO,
@@ -177,6 +178,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 ontop=state.ontop,
                 user_store=state.user_store if obac_on else None,
                 obac_library=state.obac_library if obac_on else None,
+                llm_provider=state.provider,
             )
 
         app.state.alita = state
@@ -248,6 +250,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(admin_router)
+    app.include_router(ontology_router)
 
     # ---- /chat ----
     @app.post(
@@ -280,6 +283,7 @@ def create_app() -> FastAPI:
         return ChatResponse(
             question=result.question,
             sparql=result.sparql,
+            answer=result.answer,
             table=result.results.to_table(),
             columns=list(result.results.head),
             row_count=result.results.row_count,

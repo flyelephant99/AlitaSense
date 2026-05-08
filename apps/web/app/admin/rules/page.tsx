@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Plus, Pencil, Trash2, ToggleLeft, ToggleRight } from "lucide-react";
-import { adminApi, type AdminRule } from "../../../lib/api";
+import { adminApi, type AdminRule, type AdminRole, type AdminDept } from "../../../lib/api";
 import { SwrlEditor, type SwrlRuleForm, type BodyAtom } from "../../../components/SwrlEditor";
 
 const EMPTY_FORM: SwrlRuleForm = {
@@ -25,6 +25,8 @@ function ruleToForm(r: AdminRule): SwrlRuleForm {
 
 export default function RulesPage() {
   const [rules, setRules] = useState<AdminRule[]>([]);
+  const [roles, setRoles] = useState<AdminRole[]>([]);
+  const [depts, setDepts] = useState<AdminDept[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string | null; form: SwrlRuleForm } | null>(null);
@@ -33,7 +35,14 @@ export default function RulesPage() {
   async function load() {
     setLoading(true);
     try {
-      setRules(await adminApi.listRules());
+      const [r, ro, de] = await Promise.all([
+        adminApi.listRules(),
+        adminApi.listRoles(),
+        adminApi.listDepts(),
+      ]);
+      setRules(r);
+      setRoles(ro);
+      setDepts(de);
     } catch (e) {
       setError(String(e));
     } finally {
@@ -97,6 +106,8 @@ export default function RulesPage() {
             onSave={handleSave}
             onCancel={() => setEditing(null)}
             saving={saving}
+            roles={roles}
+            depts={depts}
           />
         </div>
       </div>

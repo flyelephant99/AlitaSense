@@ -29,6 +29,7 @@ export interface LLMUsage {
 export interface ChatResponse {
   question: string;
   sparql: string;
+  answer: string;
   table: Record<string, string | null>[];
   columns: string[];
   row_count: number;
@@ -95,6 +96,32 @@ export function setCurrentUser(username: string | null): void {
   } catch {
     /* */
   }
+}
+
+const SAMPLE_CLICK_EVENT = "alita-sample-click";
+const NEW_CHAT_EVENT = "alita-new-chat";
+
+export function emitSampleClick(text: string): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(SAMPLE_CLICK_EVENT, { detail: text }));
+}
+
+export function onSampleClick(handler: (text: string) => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  const listener = (e: Event) => handler((e as CustomEvent<string>).detail);
+  window.addEventListener(SAMPLE_CLICK_EVENT, listener);
+  return () => window.removeEventListener(SAMPLE_CLICK_EVENT, listener);
+}
+
+export function emitNewChat(): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent(NEW_CHAT_EVENT));
+}
+
+export function onNewChat(handler: () => void): () => void {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(NEW_CHAT_EVENT, handler);
+  return () => window.removeEventListener(NEW_CHAT_EVENT, handler);
 }
 
 /** 订阅 user 切换事件（UserSwitcher 切换后通知其他组件刷新）。 */
@@ -218,6 +245,48 @@ async function adminFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return resp.json() as Promise<T>;
 }
 
+// === Ontology API (M4.02) ===
+
+export interface OntologyClass {
+  iri: string;
+  label: string | null;
+  standard_name: string | null;
+  comment: string | null;
+  parents: string[];
+}
+
+export interface OntologyProperty {
+  iri: string;
+  label: string | null;
+  standard_name: string | null;
+  comment: string | null;
+  kind: "object" | "data";
+  domains: string[];
+  ranges: string[];
+}
+
+export interface OntologyClassesResponse {
+  classes: OntologyClass[];
+  total: number;
+}
+
+export interface OntologyPropertiesResponse {
+  properties: OntologyProperty[];
+  total: number;
+}
+
+export async function listOntologyClasses(): Promise<OntologyClassesResponse> {
+  const resp = await fetch(`${BASE}/ontology/classes`);
+  if (!resp.ok) throw new Error(`ontology/classes http ${resp.status}`);
+  return resp.json() as Promise<OntologyClassesResponse>;
+}
+
+export async function listOntologyProperties(): Promise<OntologyPropertiesResponse> {
+  const resp = await fetch(`${BASE}/ontology/properties`);
+  if (!resp.ok) throw new Error(`ontology/properties http ${resp.status}`);
+  return resp.json() as Promise<OntologyPropertiesResponse>;
+}
+
 export const adminApi = {
   // roles
   listRoles: () => adminFetch<AdminRole[]>("/admin/roles"),
@@ -250,6 +319,13 @@ export const adminApi = {
     }),
   removeRole: (username: string, roleId: string) =>
     adminFetch<void>(`/admin/users/${username}/roles/${roleId}`, { method: "DELETE" }),
+  assignDept: (username: string, deptId: string) =>
+    adminFetch<unknown>(`/admin/users/${username}/depts`, {
+      method: "POST",
+      body: JSON.stringify({ dept_id: deptId }),
+    }),
+  removeDept: (username: string, deptId: string) =>
+    adminFetch<void>(`/admin/users/${username}/depts/${deptId}`, { method: "DELETE" }),
 
   // departments
   listDepts: () => adminFetch<AdminDept[]>("/admin/departments"),

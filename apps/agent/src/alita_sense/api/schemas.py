@@ -46,6 +46,10 @@ class ChatResponse(BaseModel):
 
     question: str
     sparql: str
+    answer: str = Field(
+        default="",
+        description="非数据查询时的自然语言回答（CHAT 路径）；DATA 路径为空字符串",
+    )
     table: list[dict[str, str | None]] = Field(
         default_factory=list,
         description="扁平化结果集；每行 dict[col_name, value]",

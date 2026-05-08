@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { getTheme, initThemeFromStorage, type Theme, toggleTheme } from "@/lib/theme";
+import { emitSampleClick, emitNewChat } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { label: "问数", icon: ChatIcon, active: true, href: "#chat" },
-  { label: "本体", icon: NetworkIcon, active: false, href: "#ontology" },
-  { label: "权限", icon: ShieldIcon, active: false, href: "#auth" },
-  { label: "数据源", icon: DatabaseIcon, active: false, href: "#data" },
-  { label: "设置", icon: SettingsIcon, active: false, href: "#settings" },
+  { label: "问数",       icon: ChatIcon,     href: "/" },
+  { label: "本体",       icon: NetworkIcon,  href: "/ontology" },
+  { label: "权限",       icon: ShieldIcon,   href: "/admin" },
+  { label: "智能数据管道", icon: PipelineIcon, href: "/pipeline" },
+  { label: "设置",       icon: SettingsIcon, href: "/settings" },
 ];
 
 const HISTORY_ITEMS = [
@@ -27,13 +30,9 @@ const SAMPLE_ITEMS = [
   "检测对外投资中的循环持股",
 ];
 
-interface SidebarProps {
-  onSampleClick?: (text: string) => void;
-  onNewChat?: () => void;
-}
-
-export default function Sidebar({ onSampleClick, onNewChat }: SidebarProps) {
+export default function Sidebar() {
   const [theme, setTheme] = useState<Theme>("dark");
+  const pathname = usePathname();
 
   useEffect(() => {
     initThemeFromStorage();
@@ -91,7 +90,7 @@ export default function Sidebar({ onSampleClick, onNewChat }: SidebarProps) {
 
       {/* + 新对话 */}
       <button
-        onClick={onNewChat}
+        onClick={emitNewChat}
         className="mx-3 mt-[14px] mb-[6px] py-[10px] px-[14px] rounded-[10px] text-white font-semibold text-[13px] flex items-center justify-center gap-2 transition-all hover:-translate-y-px"
         style={{
           background: "linear-gradient(135deg, #4DD6FF 0%, #8B5CF6 100%)",
@@ -111,9 +110,12 @@ export default function Sidebar({ onSampleClick, onNewChat }: SidebarProps) {
           主菜单
         </div>
         <nav className="flex flex-col gap-[2px]">
-          {NAV_ITEMS.map((item) => (
-            <NavLink key={item.label} {...item} />
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const active = item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
+            return <NavLink key={item.label} {...item} active={active} />;
+          })}
         </nav>
       </div>
 
@@ -150,7 +152,7 @@ export default function Sidebar({ onSampleClick, onNewChat }: SidebarProps) {
         {SAMPLE_ITEMS.map((it) => (
           <button
             key={it}
-            onClick={() => onSampleClick?.(it)}
+            onClick={() => emitSampleClick(it)}
             className="w-full text-left px-[10px] py-2 mb-[2px] rounded-[7px] text-[11.5px] truncate hover:opacity-100 transition-colors"
             style={{ color: "var(--text-faint)" }}
           >
@@ -203,7 +205,7 @@ interface NavLinkProps {
 
 function NavLink({ label, icon: Icon, active, href }: NavLinkProps) {
   return (
-    <a
+    <Link
       href={href}
       className="relative flex items-center gap-[11px] px-3 py-[9px] rounded-lg text-[13px] transition-all hover:translate-x-[2px]"
       style={{
@@ -225,7 +227,7 @@ function NavLink({ label, icon: Icon, active, href }: NavLinkProps) {
       )}
       <Icon className="w-4 h-4 flex-shrink-0" />
       <span>{label}</span>
-    </a>
+    </Link>
   );
 }
 
@@ -275,12 +277,14 @@ function ShieldIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function DatabaseIcon({ className = "" }: { className?: string }) {
+function PipelineIcon({ className = "" }: { className?: string }) {
   return (
     <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <ellipse cx="12" cy="5" rx="9" ry="3" />
-      <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
-      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+      <rect x="2" y="3" width="6" height="5" rx="1" />
+      <rect x="16" y="3" width="6" height="5" rx="1" />
+      <rect x="9" y="16" width="6" height="5" rx="1" />
+      <path d="M5 8v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" />
+      <line x1="12" y1="13" x2="12" y2="16" />
     </svg>
   );
 }

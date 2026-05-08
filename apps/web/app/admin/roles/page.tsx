@@ -172,7 +172,7 @@ function CreateRoleModal({
   onClose: () => void;
   onCreated: () => void;
 }) {
-  const [form, setForm] = useState({ id: "", role_name: "", scope_mode: "deny_list", description: "" });
+  const [form, setForm] = useState({ id: "role_" + Date.now().toString().slice(-6), role_name: "", scope_mode: "deny_list", description: "" });
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -196,7 +196,7 @@ function CreateRoleModal({
         style={{ background: "var(--bg-surface)", border: "1px solid var(--border)" }}
       >
         <h2 className="font-semibold">新建角色</h2>
-        {(["id", "role_name", "description"] as const).map((field) => (
+        {(["role_name", "description"] as const).map((field) => (
           <div key={field} className="space-y-1">
             <label className="text-xs opacity-60">{field}</label>
             <input

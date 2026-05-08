@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { type ApiError, type ChatResponse, chat, onUserChange } from "@/lib/api";
+import { type ApiError, type ChatResponse, chat, onUserChange, onSampleClick, onNewChat } from "@/lib/api";
 
 import AgentReply from "./AgentReply";
 import { ErrorBubble, ThinkingBubble, UserBubble } from "./MessageBubble";
@@ -36,6 +36,19 @@ export default function Chat() {
         { role: "user_switch", username: u, id: `s-${Date.now()}` },
       ]);
     });
+    return off;
+  }, []);
+
+  // 监听侧边栏示例题点击
+  useEffect(() => {
+    const off = onSampleClick((text) => send(text));
+    return off;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // 监听新对话
+  useEffect(() => {
+    const off = onNewChat(() => setMessages([]));
     return off;
   }, []);
 
