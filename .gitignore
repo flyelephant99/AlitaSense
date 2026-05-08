@@ -34,6 +34,7 @@ pnpm-debug.log*
 .env
 .env.local
 .env.*.local
+apps/agent/sources.yaml
 
 # IDE
 .vscode/

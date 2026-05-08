@@ -398,6 +398,119 @@ export async function getTriplesMap(id: string): Promise<TriplesMapDetail> {
   return resp.json() as Promise<TriplesMapDetail>;
 }
 
+// === Data Sources API (M5b · 数据源管理) ===
+
+export interface DataSource {
+  id: string;
+  name: string;
+  kind: "mysql" | "postgresql";
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  ssl: boolean;
+  charset: string;
+  timezone: string;
+  is_default: boolean;
+  description: string;
+}
+
+export interface DataSourceCreate {
+  name: string;
+  kind: "mysql" | "postgresql";
+  host: string;
+  port: number;
+  database: string;
+  user: string;
+  password: string;
+  ssl?: boolean;
+  charset?: string;
+  timezone?: string;
+  is_default?: boolean;
+  description?: string;
+}
+
+export interface DataSourceUpdate {
+  name?: string;
+  host?: string;
+  port?: number;
+  database?: string;
+  user?: string;
+  password?: string;  // empty string = keep existing
+  ssl?: boolean;
+  charset?: string;
+  timezone?: string;
+  is_default?: boolean;
+  description?: string;
+}
+
+export interface SourceTestResult {
+  ok: boolean;
+  latency_ms: number | null;
+  table_count: number | null;
+  error: string | null;
+}
+
+export async function listSources(): Promise<DataSource[]> {
+  const resp = await fetch(`${BASE}/sources`);
+  if (!resp.ok) throw new Error(`sources http ${resp.status}`);
+  return resp.json() as Promise<DataSource[]>;
+}
+
+export async function getSource(id: string): Promise<DataSource> {
+  const resp = await fetch(`${BASE}/sources/${encodeURIComponent(id)}`);
+  if (!resp.ok) throw new Error(`sources/${id} http ${resp.status}`);
+  return resp.json() as Promise<DataSource>;
+}
+
+export async function createSource(body: DataSourceCreate): Promise<DataSource> {
+  const resp = await fetch(`${BASE}/sources`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) throw new Error(`sources POST http ${resp.status}`);
+  return resp.json() as Promise<DataSource>;
+}
+
+export async function updateSource(id: string, body: DataSourceUpdate): Promise<DataSource> {
+  const resp = await fetch(`${BASE}/sources/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) throw new Error(`sources PUT http ${resp.status}`);
+  return resp.json() as Promise<DataSource>;
+}
+
+export async function deleteSource(id: string): Promise<void> {
+  const resp = await fetch(`${BASE}/sources/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!resp.ok) {
+    const t = await resp.text();
+    throw new Error(`sources DELETE http ${resp.status}: ${t}`);
+  }
+}
+
+export async function testSourceById(id: string): Promise<SourceTestResult> {
+  const resp = await fetch(`${BASE}/sources/${encodeURIComponent(id)}/test`, { method: "POST" });
+  if (!resp.ok) throw new Error(`sources test http ${resp.status}`);
+  return resp.json() as Promise<SourceTestResult>;
+}
+
+export async function testSourceConfig(body: {
+  kind: "mysql" | "postgresql";
+  host: string; port: number; database: string;
+  user: string; password: string; charset?: string;
+}): Promise<SourceTestResult> {
+  const resp = await fetch(`${BASE}/sources/test`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) throw new Error(`sources test http ${resp.status}`);
+  return resp.json() as Promise<SourceTestResult>;
+}
+
 export const adminApi = {
   // roles
   listRoles: () => adminFetch<AdminRole[]>("/admin/roles"),

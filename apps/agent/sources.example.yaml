@@ -1,0 +1,31 @@
+# AlitaSense 数据源配置示例
+# ============================================================================
+# 首次部署：cp apps/agent/sources.example.yaml apps/agent/sources.yaml
+# 然后填入真实密码。sources.yaml 已 gitignore，不会进入提交。
+#
+# 字段说明:
+#   id          : 内部 ID（snake_case，由 name 自动 slugify）
+#   name        : 人类可读名称
+#   kind        : mysql | postgresql（v1 仅 mysql）
+#   host/port/database/user/password : 连接信息
+#   ssl         : 是否走 SSL
+#   charset     : 字符集（默认 utf8mb4）
+#   timezone    : 时区
+#   is_default  : 默认数据源（同时只能有一个为 true）
+#   description : 备注
+# ============================================================================
+
+sources:
+  - id: lanxiang_default
+    name: 蓝象工商数据库
+    kind: mysql
+    host: 10.99.83.13
+    port: 3306
+    database: lanxiang
+    user: root
+    password: "REPLACE_WITH_REAL_PASSWORD"
+    ssl: false
+    charset: utf8mb4
+    timezone: Asia/Shanghai
+    is_default: true
+    description: v1 默认数据源

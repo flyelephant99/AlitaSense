@@ -10,8 +10,9 @@ import { emitSampleClick, emitNewChat } from "@/lib/api";
 const NAV_ITEMS = [
   { label: "问数",       icon: ChatIcon,     href: "/" },
   { label: "本体",       icon: NetworkIcon,  href: "/ontology" },
-  { label: "权限",       icon: ShieldIcon,   href: "/admin" },
   { label: "智能数据管道", icon: PipelineIcon, href: "/pipeline" },
+  { label: "权限",       icon: ShieldIcon,   href: "/admin" },
+  { label: "数据源",     icon: DatabaseIcon, href: "/sources" },
   { label: "设置",       icon: SettingsIcon, href: "/settings" },
 ];
 
@@ -285,6 +286,16 @@ function PipelineIcon({ className = "" }: { className?: string }) {
       <rect x="9" y="16" width="6" height="5" rx="1" />
       <path d="M5 8v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8" />
       <line x1="12" y1="13" x2="12" y2="16" />
+    </svg>
+  );
+}
+
+function DatabaseIcon({ className = "" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <ellipse cx="12" cy="5" rx="9" ry="3" />
+      <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5" />
+      <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3" />
     </svg>
   );
 }

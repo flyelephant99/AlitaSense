@@ -1,6 +1,6 @@
 # Spec: AlitaSense — 基于本体的智能问数 Agent
 
-> **状态：** Draft v0.5
+> **状态：** Draft v0.6
 > **范围：** v1 产品原型（Prototype Validation），目标是跑通完整闭环并验证 LLM + OWL 2 QL + Ontop + OBAC 路径可行
 > **隶属：** 蓝象 AI 可信数据空间子模块
 
@@ -491,6 +491,71 @@ Ontop 5.5.0 容器内自带完整的 R2RML/OBDA 处理工具链：
 
 **v2 升级路径**：当用户需要"AI 推断映射 / 一键校验 / 导出 W3C R2RML"等能力时，调用 Ontop CLI 子进程（一次性 JVM 启动可接受），不重写已有的解析器。
 
+## 13. 数据源管理（v0.6 新增）
+
+### 13.1 与「设置」的职责分离
+
+数据源是**资产级对象**——多个并存、被多处引用、有独立生命周期、需要独立权限审计——因此独立成为 Sidebar 一级菜单 `数据源 → /sources`，**不放进 `/settings`**。
+
+| 配置类型 | 性质 | 位置 |
+|---|---|---|
+| 资产（asset） | 多个并存、被多处引用 | 一级菜单（数据源、本体、外部数据空间节点） |
+| 偏好（preference） | 单用户/单会话 | `/settings`（主题、字号、默认 LLM、超时） |
+| 凭证（credential） | 加密、脱敏、轮换审计 | `/settings → 凭证`（OpenAI key、Anthropic key） |
+
+### 13.2 存储
+
+文件：`apps/agent/sources.yaml`（gitignored；committed `sources.example.yaml` 作模板）
+
+```yaml
+sources:
+  - id: lanxiang_default
+    name: 蓝象工商数据库
+    kind: mysql                 # v1 仅支持 mysql；v2 加 postgresql
+    host: 10.99.83.13
+    port: 3306
+    database: lanxiang
+    user: root
+    password: <plaintext>       # 仅本机 / 容器卷可见，不进 Git
+    ssl: false
+    charset: utf8mb4
+    timezone: Asia/Shanghai
+    is_default: true
+    description: v1 默认数据源
+```
+
+容器内 RW 挂载到 `/app/sources.yaml`；首次启动若文件不存在，自动从 `MYSQL_*` env 变量 seed 一条 default。
+
+### 13.3 端点
+
+```
+GET    /sources             列表（密码脱敏）
+GET    /sources/{id}        详情（密码脱敏）
+POST   /sources             新建
+PUT    /sources/{id}        编辑（password 留空保留原值）
+DELETE /sources/{id}        删除（最后一条/默认源拒删）
+POST   /sources/test        测试 ad-hoc 配置（用于新建表单）
+POST   /sources/{id}/test   测试已存数据源
+```
+
+**测试**：发起 `aiomysql.connect(connect_timeout=8)` + 1 次 `SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES`，返回 latency_ms + table_count；超时/拒绝则 ok=False + 错误摘要。
+
+### 13.4 安全约束
+
+- **密码永不通过 API 响应回传** —— `_mask()` 在序列化时剥离
+- 编辑表单：密码字段留空 = 保留原值；非空 = 替换
+- v2 要做的：明文密码加密存储（Fernet）、轮换审计、reveal 端点（带 OBAC + 审计 log）
+
+### 13.5 与 v1 现有连接池的关系（兼容性说明）
+
+v1 阶段 Agent 仍使用全局 `aiomysql.Pool`，由 `MYSQL_*` env 变量在启动时初始化（`db/__init__.py`）。`sources.yaml` 中的 default 数据源**必须与 env 变量保持一致**（首次 seed 即同源），否则两者会发生漂移：API 端点显示新值，但 Pool 仍用旧值执行实际查询。
+
+v2 重构方向：废弃 env 变量分支，所有连接池由 `sources.yaml` 派生（每个 source 一个独立 pool），允许真正的多源并行。
+
+### 13.6 与映射创作的衔接（详见 §14）
+
+智能数据管道的 R2RML 创作工作流（spec §14，待引入）的 Phase 1 改为从 `/sources` 列表选择数据源，不再要求用户在工作流中输入连接信息。单源场景下默认选中 default。多源场景下顶部下拉切换。
+
 ---
 
 ## Changelog
@@ -502,3 +567,4 @@ Ontop 5.5.0 容器内自带完整的 R2RML/OBDA 处理工具链：
 | 2026-05-05 | v0.3 | 关闭 Q7-9（CSV/MySQL、OBAC 完整方案、YAML 动词库）；标记 OBAC v3 与 OWL 2 QL profile 冲突并给出落地方案；新增 §11 OBAC 模型集成；Boundaries 加 profile 校验与禁止非 QL axiom |
 | 2026-05-05 | v0.4 | 新增 §12 集成架构：Ontop 用官方 Docker 镜像；Agent ↔ Ontop 走 HTTP SPARQL（非 MCP/Skill）；v1 不引入 Skill 但留 v2 seam |
 | 2026-05-08 | v0.5 | §12 增 12.4 存储架构（纯虚拟化无物化，显式拒绝 triple store）+ 12.5 Ontop 工具链复用边界（v1 自研轻量解析器，v2 调 CLI 用 bootstrap/validate/to-r2rml） |
+| 2026-05-08 | v0.6 | 新增 §13 数据源管理：独立 `/sources` 一级菜单（与 settings 职责分离）；YAML 存储 + 密码脱敏 + 测试连接；M5b Phase A 已落地 |
