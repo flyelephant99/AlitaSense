@@ -287,6 +287,117 @@ export async function listOntologyProperties(): Promise<OntologyPropertiesRespon
   return resp.json() as Promise<OntologyPropertiesResponse>;
 }
 
+// === Pipeline API (M5 · 智能数据管道) ===
+
+export interface CoverageStats {
+  classes_mapped: number;
+  classes_total: number;
+  tables_used: number;
+  tables_total: number;
+  derived_views_total: number;
+  object_props_mapped: number;
+  object_props_total: number;
+  unmapped_classes: { iri: string; label: string; standard_name: string }[];
+  unused_tables: string[];
+}
+
+export interface TopologyStage {
+  key: "mysql" | "r2rml" | "ontop" | "ontology";
+  title: string;
+  subtitle: string;
+  primary_metric: string;
+  primary_label: string;
+  secondary_metric: string | null;
+  secondary_label: string | null;
+  status: "ok" | "warn" | "err" | "idle";
+  status_label: string | null;
+}
+
+export interface TopologyResponse {
+  stages: TopologyStage[];
+  coverage: CoverageStats;
+  derived_views: { name: string }[];
+}
+
+export interface TriplesMapSummary {
+  id: string;
+  source_table: string;
+  source_group: string;
+  primary_class_local: string | null;
+  primary_class_iri: string | null;
+  kind: "main" | "link" | "derived";
+  po_count: number;
+  column_count: number;
+  status: "ok" | "warn";
+}
+
+export interface TriplesMapsGroup {
+  key: string;
+  title: string;
+  count: number;
+  mappings: TriplesMapSummary[];
+}
+
+export interface TriplesMapsListResponse {
+  total: number;
+  groups: TriplesMapsGroup[];
+}
+
+export interface POEntry {
+  predicate_iri: string;
+  predicate_local: string;
+  kind: "data" | "object";
+  column: string | null;
+  column_type: string | null;
+  column_comment: string | null;
+  datatype: string | null;
+  target_template: string | null;
+  sample_value: string | null;
+}
+
+export interface TargetGroupDTO {
+  subject_template: string;
+  class_iri: string | null;
+  class_local: string | null;
+  po_pairs: POEntry[];
+}
+
+export interface TriplesMapDetail {
+  id: string;
+  kind: "main" | "link" | "derived";
+  source_table: string;
+  source_columns: string[];
+  raw_source: string;
+  raw_target: string;
+  target_groups: TargetGroupDTO[];
+  unmapped_columns: string[];
+  table_meta: {
+    name: string;
+    rows: number | null;
+    comment: string | null;
+    column_count: number;
+  } | null;
+  sample_row: Record<string, string | null> | null;
+}
+
+export async function getPipelineTopology(): Promise<TopologyResponse> {
+  const resp = await fetch(`${BASE}/pipeline/topology`);
+  if (!resp.ok) throw new Error(`pipeline/topology http ${resp.status}`);
+  return resp.json() as Promise<TopologyResponse>;
+}
+
+export async function listTriplesMaps(): Promise<TriplesMapsListResponse> {
+  const resp = await fetch(`${BASE}/pipeline/triples-maps`);
+  if (!resp.ok) throw new Error(`pipeline/triples-maps http ${resp.status}`);
+  return resp.json() as Promise<TriplesMapsListResponse>;
+}
+
+export async function getTriplesMap(id: string): Promise<TriplesMapDetail> {
+  const resp = await fetch(`${BASE}/pipeline/triples-maps/${encodeURIComponent(id)}`);
+  if (!resp.ok) throw new Error(`pipeline/triples-maps/${id} http ${resp.status}`);
+  return resp.json() as Promise<TriplesMapDetail>;
+}
+
 export const adminApi = {
   // roles
   listRoles: () => adminFetch<AdminRole[]>("/admin/roles"),

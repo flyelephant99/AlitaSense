@@ -1,0 +1,693 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <title>AlitaSense · 智能数据管道 Mockup v0.1</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root[data-theme="dark"] {
+      --bg-void:#06070d; --bg-near:#0b0d17; --bg-card:#11141f; --bg-elev:#161a28;
+      --bg-glass:rgba(17,20,31,0.55); --bg-side:rgba(11,13,23,0.92);
+      --bg-code:#050609;
+      --border-faint:rgba(255,255,255,0.06); --border-base:rgba(255,255,255,0.10);
+      --border-strong:rgba(255,255,255,0.18);
+      --text-primary:#f0f3fa; --text-secondary:#a8b0c2; --text-tertiary:#6b7385; --text-faint:#4a5263;
+      --grid-dot:rgba(139,92,246,0.07);
+    }
+    :root[data-theme="light"] {
+      --bg-void:#f4f6fb; --bg-near:#ecf0f7; --bg-card:#ffffff; --bg-elev:#f8fafd;
+      --bg-glass:rgba(255,255,255,0.75); --bg-side:rgba(248,250,253,0.92);
+      --bg-code:#0f172a;
+      --border-faint:rgba(11,13,23,0.06); --border-base:rgba(11,13,23,0.10);
+      --border-strong:rgba(11,13,23,0.18);
+      --text-primary:#0b0d17; --text-secondary:#475569; --text-tertiary:#64748b; --text-faint:#94a3b8;
+      --grid-dot:rgba(99,102,241,0.07);
+    }
+    html, body { background:var(--bg-void); color:var(--text-primary); font-family:-apple-system,"Segoe UI","PingFang SC",sans-serif; }
+    .mono { font-family: ui-monospace, "SF Mono", "JetBrains Mono", monospace; }
+    .display { font-family:"Space Grotesk", system-ui, sans-serif; letter-spacing:-0.01em; }
+
+    .canvas-grid {
+      background-image: radial-gradient(circle at 1px 1px, var(--grid-dot) 1.2px, transparent 0);
+      background-size: 22px 22px;
+    }
+    .smooth { transition: all 220ms cubic-bezier(.4,0,.2,1); }
+    .chip { font-family: ui-monospace, monospace; font-size:11px; padding:3px 8px; border-radius:6px; }
+    .tab-active { background: rgba(139,92,246,0.14); color:#A78BFA; border-color: rgba(139,92,246,0.32); }
+
+    /* 数据流动画线 */
+    @keyframes flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 16; } }
+    .flow { stroke-dasharray: 4 4; animation: flow 1.2s linear infinite; }
+
+    /* 像素化连接虚线 (PO 表行间) */
+    .row-link {
+      position: absolute; left:0; right:0; top:50%; height:1px;
+      background-image: linear-gradient(to right, transparent 0, rgba(139,92,246,0.30) 4px, rgba(139,92,246,0.30) 8px, transparent 8px);
+      background-size: 12px 1px;
+      pointer-events:none;
+    }
+
+    /* 主体光晕 (DAG hub) */
+    .stage-glow {
+      box-shadow:
+        0 0 0 1px rgba(167,139,250,0.30),
+        0 0 28px rgba(139,92,246,0.18),
+        0 8px 28px rgba(0,0,0,0.45);
+    }
+
+    /* 微妙浮起 */
+    .float-card { backdrop-filter: blur(8px); }
+
+    /* 监控状态 dot */
+    .dot { width:6px; height:6px; border-radius:50%; display:inline-block; }
+    .dot.ok    { background:#34D399; box-shadow:0 0 8px #34D399; }
+    .dot.warn  { background:#FBBF24; box-shadow:0 0 8px #FBBF24; }
+    .dot.idle  { background:#6b7385; box-shadow:0 0 6px #6b7385; }
+    .dot.err   { background:#F472B6; box-shadow:0 0 8px #F472B6; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- ─────────── Top Bar ─────────── -->
+  <header class="px-6 py-3.5 border-b flex items-center gap-6 sticky top-0 z-20"
+          style="border-color:var(--border-faint); background:var(--bg-side); backdrop-filter:blur(8px)">
+    <div class="flex items-center gap-2">
+      <span class="display text-[15px] font-semibold" style="color:var(--text-primary)">AlitaSense</span>
+      <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">/ DATA PIPELINE</span>
+    </div>
+
+    <!-- Breadcrumb chips -->
+    <div class="flex items-center gap-1.5">
+      <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF" title="MySQL 数据库">⌐ alita_lanxiang</span>
+      <span class="mono text-[10px]" style="color:var(--text-faint)">→</span>
+      <span class="chip" style="background:rgba(139,92,246,0.10); color:#A78BFA" title="R2RML 映射文件">⌥ lanxiang_business.ttl</span>
+      <span class="mono text-[10px]" style="color:var(--text-faint)">→</span>
+      <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399" title="本体">◯ 蓝象 0503</span>
+    </div>
+
+    <!-- Tab switcher -->
+    <nav class="ml-auto flex items-center gap-1 p-1 rounded-lg"
+         style="background:var(--bg-card); border:1px solid var(--border-faint)">
+      <button data-tab="topology" class="tab-btn smooth px-3 py-1.5 rounded-md text-[12px] mono tab-active">数据流拓扑</button>
+      <button data-tab="workbench" class="tab-btn smooth px-3 py-1.5 rounded-md text-[12px] mono border border-transparent" style="color:var(--text-tertiary)">R2RML 工作台</button>
+    </nav>
+
+    <!-- Toolbar -->
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-md"
+           style="background:var(--bg-card); border:1px solid var(--border-faint); width:200px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             style="color:var(--text-faint)"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input class="bg-transparent outline-none text-[12px] mono w-full" placeholder="搜索表名 / 类名..."
+               style="color:var(--text-primary)" />
+      </div>
+      <button onclick="toggleTheme()" class="w-7 h-7 grid place-items-center rounded smooth"
+              style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-tertiary)" title="切换主题">◐</button>
+    </div>
+  </header>
+
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <!--   VIEW · 数据流拓扑                                                -->
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <section id="view-topology" class="canvas-grid" style="min-height:calc(100vh - 57px)">
+    <div class="max-w-[1400px] mx-auto px-8 pt-8 pb-12">
+
+      <!-- DAG 4 阶段 -->
+      <div class="mb-8">
+        <div class="mono text-[10px] tracking-widest mb-3" style="color:var(--text-tertiary)">PIPELINE · LIVE</div>
+
+        <svg viewBox="0 0 1340 200" class="w-full" style="display:block">
+          <defs>
+            <linearGradient id="flow-grad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%"  stop-color="#4DD6FF" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#A78BFA" stop-opacity="0.55"/>
+            </linearGradient>
+            <marker id="arrow-flow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#A78BFA" opacity="0.85"/>
+            </marker>
+            <filter id="card-shadow" x="-50%" y="-50%" width="200%" height="200%">
+              <feDropShadow dx="0" dy="6" stdDeviation="12" flood-color="#000" flood-opacity="0.40"/>
+            </filter>
+          </defs>
+
+          <!-- 4 stages 分布在 x = 80, 410, 740, 1070 (cardW=200) -->
+
+          <!-- 连接线: 从前一格的 right 到下一格的 left  -->
+          <g fill="none" stroke="url(#flow-grad)" stroke-width="2" marker-end="url(#arrow-flow)">
+            <path d="M280,100 C340,100 350,100 410,100" class="flow"/>
+            <path d="M610,100 C670,100 680,100 740,100" class="flow"/>
+            <path d="M940,100 C1000,100 1010,100 1070,100" class="flow"/>
+          </g>
+
+          <!-- 阶段 1 · MySQL -->
+          <g filter="url(#card-shadow)">
+            <rect x="80" y="40" rx="14" ry="14" width="200" height="120" fill="#0f1424" stroke="#4DD6FF" stroke-width="1"/>
+            <!-- icon -->
+            <g transform="translate(102, 60)" stroke="#4DD6FF" stroke-width="1.6" fill="none">
+              <ellipse cx="9" cy="3" rx="9" ry="2.5"/>
+              <path d="M0 3v8c0 1.4 4 2.5 9 2.5s9-1.1 9-2.5V3"/>
+              <path d="M0 11v6c0 1.4 4 2.5 9 2.5s9-1.1 9-2.5v-6"/>
+            </g>
+            <text x="130" y="74" font-size="13" font-weight="600" fill="#fff">MySQL</text>
+            <text x="130" y="89" font-size="10.5" class="mono" fill="#cae9ff">alita_lanxiang</text>
+
+            <line x1="98" y1="105" x2="262" y2="105" stroke="rgba(255,255,255,0.06)"/>
+            <text x="98" y="124" font-size="11" fill="#a8b0c2">9</text>
+            <text x="116" y="124" font-size="10" class="mono" fill="#6b7385">张表</text>
+            <text x="170" y="124" font-size="11" fill="#a8b0c2">1.8K</text>
+            <text x="200" y="124" font-size="10" class="mono" fill="#6b7385">行</text>
+            <text x="98" y="142" font-size="9.5" class="mono" fill="#34D399">● ONLINE</text>
+            <text x="170" y="142" font-size="9.5" class="mono" fill="#6b7385">42 ms</text>
+          </g>
+
+          <!-- 阶段 2 · R2RML -->
+          <g filter="url(#card-shadow)">
+            <rect x="410" y="30" rx="14" ry="14" width="200" height="140" fill="#180f24" stroke="#A78BFA" stroke-width="1.4"/>
+            <g transform="translate(432, 50)" stroke="#A78BFA" stroke-width="1.6" fill="none">
+              <path d="M3 3h12v3l-4 3 4 3v3H3v-3l4-3-4-3V3z"/>
+            </g>
+            <text x="460" y="64" font-size="13" font-weight="700" fill="#fff">R2RML 映射</text>
+            <text x="460" y="79" font-size="10.5" class="mono" fill="#dccdfe">core</text>
+
+            <line x1="428" y1="95" x2="592" y2="95" stroke="rgba(255,255,255,0.06)"/>
+            <text x="428" y="113" font-size="11" fill="#a8b0c2">23</text>
+            <text x="450" y="113" font-size="10" class="mono" fill="#6b7385">TriplesMap</text>
+            <text x="428" y="131" font-size="11" fill="#a8b0c2">8</text>
+            <text x="442" y="131" font-size="10" class="mono" fill="#6b7385">派生视图</text>
+
+            <text x="428" y="153" font-size="9.5" class="mono" fill="#FBBF24">▲ 2 漂移待处理</text>
+          </g>
+
+          <!-- 阶段 3 · Ontop -->
+          <g filter="url(#card-shadow)">
+            <rect x="740" y="40" rx="14" ry="14" width="200" height="120" fill="#0f1424" stroke="#A78BFA" stroke-width="1"/>
+            <g transform="translate(762, 60)" stroke="#A78BFA" stroke-width="1.6" fill="none">
+              <circle cx="9" cy="9" r="7"/>
+              <path d="M9 4v5l3 2"/>
+            </g>
+            <text x="790" y="74" font-size="13" font-weight="600" fill="#fff">Ontop</text>
+            <text x="790" y="89" font-size="10.5" class="mono" fill="#dccdfe">5.1.3 · OBDA</text>
+
+            <line x1="758" y1="105" x2="922" y2="105" stroke="rgba(255,255,255,0.06)"/>
+            <text x="758" y="124" font-size="11" fill="#a8b0c2">SPARQL</text>
+            <text x="800" y="124" font-size="10" class="mono" fill="#6b7385">→ SQL</text>
+            <text x="860" y="124" font-size="11" fill="#a8b0c2">QL</text>
+            <text x="758" y="142" font-size="9.5" class="mono" fill="#34D399">● HEALTHY</text>
+            <text x="845" y="142" font-size="9.5" class="mono" fill="#6b7385">8080</text>
+          </g>
+
+          <!-- 阶段 4 · Ontology / SPARQL endpoint -->
+          <g filter="url(#card-shadow)">
+            <rect x="1070" y="40" rx="14" ry="14" width="200" height="120" fill="#0f1f1c" stroke="#34D399" stroke-width="1"/>
+            <g transform="translate(1092, 60)" stroke="#34D399" stroke-width="1.6" fill="none">
+              <circle cx="9" cy="9" r="3"/>
+              <circle cx="2" cy="2" r="1.5"/>
+              <circle cx="16" cy="2" r="1.5"/>
+              <circle cx="2" cy="16" r="1.5"/>
+              <circle cx="16" cy="16" r="1.5"/>
+              <path d="M3.5 3.5L7 7M14.5 3.5L11 7M3.5 14.5L7 11M14.5 14.5L11 11"/>
+            </g>
+            <text x="1120" y="74" font-size="13" font-weight="600" fill="#fff">本体视图</text>
+            <text x="1120" y="89" font-size="10.5" class="mono" fill="#bfeed5">蓝象 0503</text>
+
+            <line x1="1088" y1="105" x2="1252" y2="105" stroke="rgba(255,255,255,0.06)"/>
+            <text x="1088" y="124" font-size="11" fill="#a8b0c2">41</text>
+            <text x="1106" y="124" font-size="10" class="mono" fill="#6b7385">类</text>
+            <text x="1140" y="124" font-size="11" fill="#a8b0c2">46</text>
+            <text x="1158" y="124" font-size="10" class="mono" fill="#6b7385">对象属性</text>
+            <text x="1088" y="142" font-size="9.5" class="mono" fill="#34D399">● 已对齐</text>
+          </g>
+        </svg>
+      </div>
+
+      <!-- 覆盖率仪表板 -->
+      <div class="mb-8">
+        <div class="mono text-[10px] tracking-widest mb-3" style="color:var(--text-tertiary)">COVERAGE · 智能覆盖度</div>
+
+        <div class="grid grid-cols-3 gap-4">
+          <!-- 类映射率 (donut) -->
+          <div class="rounded-xl p-5 float-card relative" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <div class="text-[12px]" style="color:var(--text-tertiary)">类映射率</div>
+                <div class="display text-[26px] font-semibold" style="color:var(--text-primary)">18 / 41</div>
+              </div>
+              <svg width="78" height="78" viewBox="0 0 80 80">
+                <circle cx="40" cy="40" r="32" stroke="rgba(167,139,250,0.10)" stroke-width="7" fill="none"/>
+                <circle cx="40" cy="40" r="32" stroke="#A78BFA" stroke-width="7" fill="none" stroke-linecap="round"
+                        stroke-dasharray="201" stroke-dashoffset="113" transform="rotate(-90 40 40)"/>
+                <text x="40" y="44" text-anchor="middle" font-size="14" font-weight="700" fill="#A78BFA">44%</text>
+              </svg>
+            </div>
+            <div class="text-[11.5px] flex items-center gap-3" style="color:var(--text-secondary)">
+              <span class="flex items-center gap-1.5"><i class="dot ok"></i>已映射 18</span>
+              <span class="flex items-center gap-1.5"><i class="dot idle"></i>未映射 23</span>
+            </div>
+          </div>
+
+          <!-- 表使用率 (bar) -->
+          <div class="rounded-xl p-5 float-card" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <div class="text-[12px]" style="color:var(--text-tertiary)">表使用率</div>
+                <div class="display text-[26px] font-semibold" style="color:var(--text-primary)">7 / 9</div>
+              </div>
+              <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">78%</span>
+            </div>
+            <!-- 9 个 bar segment, 7 亮 2 灰 -->
+            <div class="flex gap-1.5 h-3 mb-3">
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:#4DD6FF; opacity:0.85"></div>
+              <div class="flex-1 rounded-sm" style="background:rgba(127,127,127,0.18)"></div>
+              <div class="flex-1 rounded-sm" style="background:rgba(127,127,127,0.18)"></div>
+            </div>
+            <div class="text-[11.5px]" style="color:var(--text-secondary)">
+              <span style="color:var(--text-tertiary)">闲置：</span>
+              <span class="mono">t_legal_rep_history · t_guarantee</span>
+            </div>
+          </div>
+
+          <!-- 派生视图 -->
+          <div class="rounded-xl p-5 float-card" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <div class="flex items-start justify-between mb-3">
+              <div>
+                <div class="text-[12px]" style="color:var(--text-tertiary)">派生属性视图</div>
+                <div class="display text-[26px] font-semibold" style="color:var(--text-primary)">8 / 8</div>
+              </div>
+              <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">100%</span>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-[11.5px]" style="color:var(--text-secondary)">
+                <span class="mono" style="color:#34D399">v_shareholder_path_up</span><i class="dot ok"></i>
+              </div>
+              <div class="flex items-center justify-between text-[11.5px]" style="color:var(--text-secondary)">
+                <span class="mono" style="color:#34D399">v_role_closure</span><i class="dot ok"></i>
+              </div>
+              <div class="flex items-center justify-between text-[11.5px]" style="color:var(--text-secondary)">
+                <span class="mono" style="color:#34D399">v_circular_shareholding</span><i class="dot ok"></i>
+              </div>
+              <div class="text-[10px] mono" style="color:var(--text-faint)">+5 更多</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 缺口 / Gap list -->
+      <div>
+        <div class="flex items-center justify-between mb-3">
+          <div class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">GAPS · 待补齐</div>
+          <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24">23 个未映射类</span>
+        </div>
+        <div class="rounded-xl p-4" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+          <div class="flex flex-wrap gap-2">
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Account</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Channel</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Product</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Project</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Contract</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Indicator</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Condition</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Event</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">Assessment</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">EnterpriseWechatPublic</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">EnterpriseScale</span>
+            <span class="px-2.5 py-1 rounded-md text-[11.5px] mono"
+                  style="background:rgba(127,127,127,0.06); color:var(--text-tertiary); border:1px dashed var(--border-base)">EnterpriseEmail</span>
+            <span class="text-[11px] mono px-1" style="color:var(--text-faint)">+11 更多</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <!--   VIEW · R2RML 工作台                                              -->
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <section id="view-workbench" class="hidden flex" style="height:calc(100vh - 57px)">
+
+    <!-- ── 左栏 · TriplesMap 列表 ── -->
+    <aside class="w-[300px] shrink-0 overflow-y-auto border-r" style="background:var(--bg-side); border-color:var(--border-faint)">
+      <div class="px-4 py-3 border-b sticky top-0" style="background:var(--bg-side); border-color:var(--border-faint)">
+        <div class="flex items-center justify-between">
+          <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">TRIPLES MAPS</span>
+          <span class="chip" style="background:rgba(167,139,250,0.10); color:#A78BFA">23</span>
+        </div>
+      </div>
+
+      <!-- Group: 工商基础 -->
+      <div class="px-2 py-2">
+        <div class="px-2 py-1.5 text-[11px] mono flex items-center gap-2" style="color:var(--text-faint)">
+          <svg width="9" height="9" viewBox="0 0 8 8" fill="currentColor"><path d="M0 2l4 4 4-4H0z"/></svg>
+          <span>工商基础 · 5</span>
+        </div>
+
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth"
+                style="background:rgba(167,139,250,0.10); border:1px solid rgba(167,139,250,0.32)">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:#A78BFA">TM_Enterprise</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_enterprise_basic → Enterprise</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">5</span>
+        </button>
+
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_LegalRep</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_legal_rep → Person</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">3</span>
+        </button>
+
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_Shareholder</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_shareholder → Shareholder</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">4</span>
+        </button>
+
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_BoardMember</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_board_member → CompanyDirector...</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">3</span>
+        </button>
+
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot warn"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_LegalRepHistory</div>
+            <div class="text-[10.5px] mono truncate" style="color:#FBBF24">— 未映射</div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Group: 工商行为 -->
+      <div class="px-2 py-2 border-t" style="border-color:var(--border-faint)">
+        <div class="px-2 py-1.5 text-[11px] mono flex items-center gap-2" style="color:var(--text-faint)">
+          <svg width="9" height="9" viewBox="0 0 8 8" fill="currentColor"><path d="M0 2l4 4 4-4H0z"/></svg>
+          <span>工商行为 · 4</span>
+        </div>
+
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_Investment</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_investment → Investment</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">5</span>
+        </button>
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_Bid</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_bid → BiddingInfo</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">6</span>
+        </button>
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">TM_Punishment</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">t_punishment → AdministrativePenalty</div>
+          </div>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">5</span>
+        </button>
+      </div>
+
+      <!-- Group: 派生视图 -->
+      <div class="px-2 py-2 border-t" style="border-color:var(--border-faint)">
+        <div class="px-2 py-1.5 text-[11px] mono flex items-center gap-2" style="color:var(--text-faint)">
+          <svg width="9" height="9" viewBox="0 0 8 8" fill="currentColor"><path d="M0 2l4 4 4-4H0z"/></svg>
+          <span>派生 · 8</span>
+        </div>
+        <button class="w-full px-2.5 py-2 rounded-lg flex items-center gap-2 mb-1 text-left smooth hover:bg-white/[0.03]">
+          <i class="dot ok"></i>
+          <div class="flex-1 min-w-0">
+            <div class="text-[12.5px] truncate" style="color:var(--text-primary)">DM_UltimateBeneficiary</div>
+            <div class="text-[10.5px] mono truncate" style="color:var(--text-tertiary)">v_shareholder_path_up → ...</div>
+          </div>
+          <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">∞</span>
+        </button>
+        <div class="text-[10px] mono px-2 pt-1" style="color:var(--text-faint)">+7 更多</div>
+      </div>
+    </aside>
+
+    <!-- ── 右栏 · Mapping Detail ── -->
+    <main class="flex-1 overflow-y-auto canvas-grid">
+      <div class="max-w-[1100px] mx-auto px-8 py-7">
+
+        <!-- Header bar -->
+        <div class="mb-6">
+          <div class="flex items-center gap-3 mb-3">
+            <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">SELECTED · TRIPLES MAP</span>
+            <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399"><i class="dot ok mr-1.5"></i>healthy</span>
+          </div>
+          <h2 class="display text-[26px] font-semibold mb-1" style="color:var(--text-primary)">TM_Enterprise</h2>
+
+          <!-- 源 → 目标 大流转 -->
+          <div class="flex items-center gap-3 mt-4 mb-1">
+            <!-- 源表 -->
+            <div class="px-3 py-2 rounded-lg" style="background:rgba(77,214,255,0.06); border:1px solid rgba(77,214,255,0.22)">
+              <div class="flex items-center gap-2 mb-0.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#4DD6FF" stroke-width="2">
+                  <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+                </svg>
+                <span class="mono text-[12.5px]" style="color:#4DD6FF">t_enterprise_basic</span>
+              </div>
+              <div class="text-[10.5px] mono" style="color:var(--text-faint)">200 行 · 18 列 · MySQL</div>
+            </div>
+
+            <!-- 箭头 -->
+            <svg width="48" height="20" viewBox="0 0 48 20">
+              <path d="M2 10 L46 10" stroke="url(#flow-grad)" stroke-width="1.4" fill="none" marker-end="url(#arrow-flow)" class="flow"/>
+              <linearGradient id="flow-grad-2" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%"  stop-color="#4DD6FF" stop-opacity="0.7"/>
+                <stop offset="100%" stop-color="#A78BFA" stop-opacity="0.7"/>
+              </linearGradient>
+            </svg>
+
+            <!-- 目标类 -->
+            <div class="px-3 py-2 rounded-lg" style="background:rgba(167,139,250,0.06); border:1px solid rgba(167,139,250,0.22)">
+              <div class="flex items-center gap-2 mb-0.5">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2">
+                  <circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
+                </svg>
+                <span class="mono text-[12.5px]" style="color:#A78BFA">lx:Enterprise</span>
+                <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">L2</span>
+              </div>
+              <div class="text-[10.5px] mono" style="color:var(--text-faint)">企业 · 工商主体</div>
+            </div>
+
+            <span class="ml-auto chip" style="background:rgba(167,139,250,0.10); color:#A78BFA">5 / 18 列已映射</span>
+          </div>
+        </div>
+
+        <!-- Subject IRI 模板 -->
+        <div class="mb-6">
+          <div class="flex items-center justify-between mb-2">
+            <div class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">SUBJECT MAP · 主语 IRI 模板</div>
+            <span class="chip" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">rr:template</span>
+          </div>
+          <div class="rounded-xl px-4 py-3 mono text-[12.5px] flex items-center gap-2 flex-wrap"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span style="color:var(--text-tertiary)">http://lanxiang.com/ent/</span><span class="px-1.5 py-0.5 rounded" style="background:rgba(77,214,255,0.18); color:#4DD6FF">{credit_code}</span>
+            <span class="ml-auto text-[10px]" style="color:var(--text-faint)">→ 主键来自 t_enterprise_basic.credit_code (UNIQUE)</span>
+          </div>
+        </div>
+
+        <!-- PO 表（核心可视化） -->
+        <div class="mb-6">
+          <div class="flex items-center justify-between mb-2">
+            <div class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">PREDICATE-OBJECT MAPS · 5</div>
+            <button class="text-[11px] px-2.5 py-1 rounded mono smooth"
+                    style="background:rgba(167,139,250,0.10); color:#A78BFA; border:1px solid rgba(167,139,250,0.30)">
+              + 添加列映射
+            </button>
+          </div>
+
+          <div class="rounded-xl overflow-hidden" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <!-- 表头 -->
+            <div class="grid grid-cols-[260px_minmax(0,1fr)_200px] gap-2 px-4 py-2.5 border-b text-[10px] mono uppercase tracking-widest"
+                 style="border-color:var(--border-faint); color:var(--text-tertiary); background:rgba(127,127,127,0.03)">
+              <span>SQL Column</span>
+              <span class="text-center">Predicate</span>
+              <span class="text-right">Range / Datatype</span>
+            </div>
+
+            <!-- 行 1 -->
+            <div class="relative grid grid-cols-[260px_minmax(0,1fr)_200px] gap-2 px-4 py-3 items-center border-b smooth hover:bg-white/[0.02]"
+                 style="border-color:var(--border-faint)">
+              <div class="row-link"></div>
+              <div class="relative z-10 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">VARCHAR</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">name</span>
+                <span class="text-[10px]" style="color:var(--text-faint)">企业名称</span>
+              </div>
+              <div class="relative z-10 flex items-center justify-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+                <span class="mono text-[12.5px]" style="color:#A78BFA">lx:enterpriseName</span>
+              </div>
+              <div class="relative z-10 text-right">
+                <span class="mono text-[11.5px]" style="color:#34D399">xsd:string</span>
+              </div>
+            </div>
+
+            <!-- 行 2 -->
+            <div class="relative grid grid-cols-[260px_minmax(0,1fr)_200px] gap-2 px-4 py-3 items-center border-b smooth hover:bg-white/[0.02]"
+                 style="border-color:var(--border-faint)">
+              <div class="row-link"></div>
+              <div class="relative z-10 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">CHAR(18)</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">credit_code</span>
+                <span class="text-[10px]" style="color:var(--text-faint)">统一社会信用代码</span>
+              </div>
+              <div class="relative z-10 flex items-center justify-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+                <span class="mono text-[12.5px]" style="color:#A78BFA">lx:creditCode</span>
+              </div>
+              <div class="relative z-10 text-right">
+                <span class="mono text-[11.5px]" style="color:#34D399">xsd:string</span>
+              </div>
+            </div>
+
+            <!-- 行 3 -->
+            <div class="relative grid grid-cols-[260px_minmax(0,1fr)_200px] gap-2 px-4 py-3 items-center border-b smooth hover:bg-white/[0.02]"
+                 style="border-color:var(--border-faint)">
+              <div class="row-link"></div>
+              <div class="relative z-10 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">DECIMAL</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">registered_capital</span>
+                <span class="text-[10px]" style="color:var(--text-faint)">注册资本</span>
+              </div>
+              <div class="relative z-10 flex items-center justify-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+                <span class="mono text-[12.5px]" style="color:#A78BFA">lx:registeredCapital</span>
+              </div>
+              <div class="relative z-10 text-right">
+                <span class="mono text-[11.5px]" style="color:#34D399">xsd:decimal</span>
+              </div>
+            </div>
+
+            <!-- 行 4 (对象属性 OP) -->
+            <div class="relative grid grid-cols-[260px_minmax(0,1fr)_200px] gap-2 px-4 py-3 items-center border-b smooth hover:bg-white/[0.02]"
+                 style="border-color:var(--border-faint)">
+              <div class="row-link"></div>
+              <div class="relative z-10 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">FK</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">legal_rep_id</span>
+                <span class="text-[10px]" style="color:var(--text-faint)">法人 ID</span>
+              </div>
+              <div class="relative z-10 flex items-center justify-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">OP</span>
+                <span class="mono text-[12.5px]" style="color:#A78BFA">lx:hasLegalRep</span>
+              </div>
+              <div class="relative z-10 text-right">
+                <span class="mono text-[11.5px]" style="color:#A78BFA">→ lx:Person</span>
+              </div>
+            </div>
+
+            <!-- 行 5 -->
+            <div class="relative grid grid-cols-[260px_minmax(0,1fr)_200px] gap-2 px-4 py-3 items-center smooth hover:bg-white/[0.02]">
+              <div class="row-link"></div>
+              <div class="relative z-10 flex items-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">VARCHAR</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">industry_id</span>
+                <span class="text-[10px]" style="color:var(--text-faint)">所属行业</span>
+              </div>
+              <div class="relative z-10 flex items-center justify-center gap-2">
+                <span class="px-2 py-0.5 rounded text-[10px] mono"
+                      style="background:rgba(77,214,255,0.10); color:#4DD6FF">OP</span>
+                <span class="mono text-[12.5px]" style="color:#A78BFA">lx:industryClass</span>
+              </div>
+              <div class="relative z-10 text-right">
+                <span class="mono text-[11.5px]" style="color:#A78BFA">→ lx:Industry</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 未映射列提示 -->
+        <div>
+          <div class="mono text-[10px] tracking-widest mb-2" style="color:var(--text-tertiary)">UNMAPPED · 13 列尚未声明谓词</div>
+          <div class="rounded-xl p-4" style="background:var(--bg-card); border:1px solid var(--border-faint); border-style:dashed">
+            <div class="flex flex-wrap gap-1.5">
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">established_date</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">approved_date</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">province</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">city</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">district</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">address</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">postal_code</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">phone</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">email</span>
+              <span class="px-2 py-1 rounded text-[11px] mono" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary)">website</span>
+              <span class="text-[10.5px] mono px-1" style="color:var(--text-faint)">+3 更多</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </main>
+  </section>
+
+  <script>
+    // Tab switching
+    const buttons = document.querySelectorAll('.tab-btn');
+    const views = {
+      topology: document.getElementById('view-topology'),
+      workbench: document.getElementById('view-workbench'),
+    };
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        buttons.forEach(b => {
+          b.classList.remove('tab-active');
+          b.style.color = 'var(--text-tertiary)';
+        });
+        btn.classList.add('tab-active');
+        btn.style.color = '';
+        Object.entries(views).forEach(([k, el]) => {
+          if (!el) return;
+          el.classList.toggle('hidden', k !== tab);
+        });
+      });
+    });
+
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = (root.dataset.theme === 'dark') ? 'light' : 'dark';
+    }
+  </script>
+</body>
+</html>
