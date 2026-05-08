@@ -206,7 +206,7 @@ export default function OntologyPage() {
 
   return (
     <div
-      className="flex flex-col h-full min-h-screen"
+      className="flex flex-col flex-1 min-h-0"
       style={{ background: "var(--bg-void)" }}
     >
       <Header
@@ -218,7 +218,7 @@ export default function OntologyPage() {
         search={search}
         onSearch={setSearch}
       />
-      <div className="flex flex-1 overflow-hidden relative">
+      <div className="flex flex-1 overflow-hidden relative min-h-0">
         {tab === "tree" && (
           <>
             <div
@@ -1516,7 +1516,7 @@ function Toolbar({
 }) {
   return (
     <div
-      className="absolute bottom-4 left-4 flex items-center gap-1 px-1.5 py-1.5 rounded-lg z-10"
+      className="absolute bottom-4 left-4 flex items-center gap-1 px-1.5 py-1.5 rounded-lg z-20"
       style={{
         background: "var(--bg-glass)",
         border: "1px solid var(--border-faint)",
