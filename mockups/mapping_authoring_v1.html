@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <title>AlitaSense · 映射创作工作流 Mockup v0.1</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root[data-theme="dark"] {
+      --bg-void:#06070d; --bg-near:#0b0d17; --bg-card:#11141f; --bg-elev:#161a28;
+      --bg-glass:rgba(17,20,31,0.55); --bg-side:rgba(11,13,23,0.92);
+      --bg-code:#050609;
+      --border-faint:rgba(255,255,255,0.06); --border-base:rgba(255,255,255,0.10);
+      --border-strong:rgba(255,255,255,0.18);
+      --text-primary:#f0f3fa; --text-secondary:#a8b0c2; --text-tertiary:#6b7385; --text-faint:#4a5263;
+      --grid-dot:rgba(139,92,246,0.07);
+    }
+    :root[data-theme="light"] {
+      --bg-void:#f4f6fb; --bg-near:#ecf0f7; --bg-card:#ffffff; --bg-elev:#f8fafd;
+      --bg-glass:rgba(255,255,255,0.75); --bg-side:rgba(248,250,253,0.92);
+      --bg-code:#0f172a;
+      --border-faint:rgba(11,13,23,0.06); --border-base:rgba(11,13,23,0.10);
+      --border-strong:rgba(11,13,23,0.18);
+      --text-primary:#0b0d17; --text-secondary:#475569; --text-tertiary:#64748b; --text-faint:#94a3b8;
+      --grid-dot:rgba(99,102,241,0.07);
+    }
+    html, body { background:var(--bg-void); color:var(--text-primary); font-family:-apple-system,"Segoe UI","PingFang SC",sans-serif; }
+    .mono { font-family: ui-monospace, "SF Mono", "JetBrains Mono", monospace; }
+    .display { font-family:"Space Grotesk", system-ui, sans-serif; letter-spacing:-0.01em; }
+    .canvas-grid { background-image: radial-gradient(circle at 1px 1px, var(--grid-dot) 1.2px, transparent 0); background-size: 22px 22px; }
+    .smooth { transition: all 220ms cubic-bezier(.4,0,.2,1); }
+    .chip { font-family: ui-monospace, monospace; font-size:11px; padding:3px 8px; border-radius:6px; }
+
+    .dot { width:6px; height:6px; border-radius:50%; display:inline-block; }
+    .dot.ok    { background:#34D399; box-shadow:0 0 8px #34D399; }
+    .dot.warn  { background:#FBBF24; box-shadow:0 0 8px #FBBF24; }
+    .dot.idle  { background:#6b7385; box-shadow:0 0 6px #6b7385; }
+    .dot.err   { background:#F472B6; box-shadow:0 0 8px #F472B6; }
+
+    /* 置信度 chip 色阶 */
+    .conf-high { background: rgba(52,211,153,0.14); color:#34D399; border:1px solid rgba(52,211,153,0.34); }
+    .conf-mid  { background: rgba(251,191,36,0.14); color:#FBBF24; border:1px solid rgba(251,191,36,0.34); }
+    .conf-low  { background: rgba(244,114,182,0.14); color:#F472B6; border:1px solid rgba(244,114,182,0.34); }
+
+    /* 置信度 bar */
+    .conf-bar { height:4px; border-radius:2px; background:rgba(127,127,127,0.14); overflow:hidden; }
+    .conf-bar > i { display:block; height:100%; border-radius:2px; }
+
+    /* 数据流动画 */
+    @keyframes flow { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 16; } }
+    .flow { stroke-dasharray: 4 4; animation: flow 1.2s linear infinite; }
+
+    /* 选中态高亮 */
+    .row-selected { background: rgba(167,139,250,0.10); border-color: rgba(167,139,250,0.32) !important; }
+
+    /* TTL 语法高亮（Source 编辑器 mock） */
+    .ttl-prefix  { color:#9F7AEA; }
+    .ttl-keyword { color:#A78BFA; font-weight:600; }
+    .ttl-class   { color:#34D399; }
+    .ttl-iri     { color:#4DD6FF; }
+    .ttl-string  { color:#FBBF24; }
+    .ttl-var     { color:#4DD6FF; background:rgba(77,214,255,0.12); padding:0 2px; border-radius:3px; }
+    .ttl-cmt     { color:var(--text-faint); font-style:italic; }
+    .ttl-punct   { color:var(--text-tertiary); }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- ─────────── Top Bar ─────────── -->
+  <header class="px-6 py-3.5 border-b flex items-center gap-6 sticky top-0 z-20"
+          style="border-color:var(--border-faint); background:var(--bg-side); backdrop-filter:blur(8px)">
+    <div class="flex items-center gap-2">
+      <span class="display text-[15px] font-semibold" style="color:var(--text-primary)">AlitaSense</span>
+      <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">/ MAPPING AUTHOR</span>
+    </div>
+
+    <div class="flex items-center gap-1.5">
+      <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">⌐ alita_lanxiang</span>
+      <span class="mono text-[10px]" style="color:var(--text-faint)">→</span>
+      <span class="chip" style="background:rgba(167,139,250,0.10); color:#A78BFA">✎ 新建映射</span>
+      <span class="mono text-[10px]" style="color:var(--text-faint)">→</span>
+      <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">◯ 蓝象 0503</span>
+    </div>
+
+    <div class="ml-auto flex items-center gap-2">
+      <button class="px-3 py-[6px] rounded text-[12px] mono smooth"
+              style="background:var(--bg-card); color:var(--text-tertiary); border:1px solid var(--border-faint)">
+        ← 返回管道
+      </button>
+      <button onclick="toggleTheme()" class="w-7 h-7 grid place-items-center rounded smooth"
+              style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-tertiary)" title="切换主题">◐</button>
+    </div>
+  </header>
+
+  <!-- ─────────── Stepper ─────────── -->
+  <div class="px-6 py-3 border-b flex items-center gap-4"
+       style="border-color:var(--border-faint); background:var(--bg-near)">
+    <div class="flex items-center gap-2">
+      <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">WORKFLOW</span>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <!-- Step 1 -->
+      <button data-step="1" class="step-btn flex items-center gap-2 px-3 py-1.5 rounded-lg smooth">
+        <span class="step-circle w-6 h-6 rounded-full grid place-items-center text-[11px] mono font-bold"></span>
+        <div class="text-left leading-tight">
+          <div class="text-[12px]" style="color:var(--text-primary)">数据源</div>
+          <div class="mono text-[10px]" style="color:var(--text-tertiary)">SOURCE</div>
+        </div>
+      </button>
+
+      <svg width="32" height="2" viewBox="0 0 32 2"><line x1="0" y1="1" x2="32" y2="1" stroke="rgba(127,127,127,0.20)" stroke-width="1.5"/></svg>
+
+      <!-- Step 2 -->
+      <button data-step="2" class="step-btn flex items-center gap-2 px-3 py-1.5 rounded-lg smooth">
+        <span class="step-circle w-6 h-6 rounded-full grid place-items-center text-[11px] mono font-bold"></span>
+        <div class="text-left leading-tight">
+          <div class="text-[12px]" style="color:var(--text-primary)">AI 推断</div>
+          <div class="mono text-[10px]" style="color:var(--text-tertiary)">ALIGN</div>
+        </div>
+      </button>
+
+      <svg width="32" height="2" viewBox="0 0 32 2"><line x1="0" y1="1" x2="32" y2="1" stroke="rgba(127,127,127,0.20)" stroke-width="1.5"/></svg>
+
+      <!-- Step 3 -->
+      <button data-step="3" class="step-btn flex items-center gap-2 px-3 py-1.5 rounded-lg smooth">
+        <span class="step-circle w-6 h-6 rounded-full grid place-items-center text-[11px] mono font-bold"></span>
+        <div class="text-left leading-tight">
+          <div class="text-[12px]" style="color:var(--text-primary)">编辑落盘</div>
+          <div class="mono text-[10px]" style="color:var(--text-tertiary)">AUTHOR</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="ml-auto flex items-center gap-3 text-[11px]" style="color:var(--text-tertiary)">
+      <span>选中表：<span class="mono" style="color:#4DD6FF">t_base_ent_email</span></span>
+      <span style="color:var(--text-faint)">·</span>
+      <span>目标类：<span class="mono" style="color:#A78BFA">:EnterpriseEmail</span></span>
+    </div>
+  </div>
+
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <!--   PHASE 1 · SOURCE                                                 -->
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <section id="phase-1" class="canvas-grid" style="min-height:calc(100vh - 122px)">
+    <div class="flex" style="height:calc(100vh - 122px - 64px)">
+
+      <!-- Left: connection + table list -->
+      <aside class="w-[440px] shrink-0 border-r overflow-y-auto"
+             style="background:var(--bg-side); border-color:var(--border-faint)">
+
+        <!-- Connection card -->
+        <div class="m-4 rounded-xl p-4" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+          <div class="flex items-center justify-between mb-2">
+            <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">DATA SOURCE</span>
+            <span class="flex items-center gap-1.5 text-[11px]" style="color:#34D399">
+              <i class="dot ok"></i>ONLINE
+            </span>
+          </div>
+          <div class="flex items-center gap-2 mb-1">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4DD6FF" stroke-width="2">
+              <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+            </svg>
+            <span class="mono text-[12.5px]" style="color:#4DD6FF">mysql://10.99.83.13:3306</span>
+          </div>
+          <div class="mono text-[11px]" style="color:var(--text-tertiary)">
+            <span style="color:var(--text-faint)">database:</span> alita_lanxiang
+            <span class="mx-2" style="color:var(--text-faint)">·</span>
+            <span style="color:var(--text-faint)">tables:</span> 20
+          </div>
+        </div>
+
+        <!-- Filter chips -->
+        <div class="px-4 mb-3 flex items-center gap-1.5 flex-wrap">
+          <button class="chip" style="background:rgba(167,139,250,0.16); color:#A78BFA; border:1px solid rgba(167,139,250,0.32)">所有 20</button>
+          <button class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24; border:1px solid transparent">未映射 5</button>
+          <button class="chip" style="background:rgba(52,211,153,0.10); color:#34D399; border:1px solid transparent">已映射 12</button>
+          <button class="chip" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary); border:1px solid transparent">部分 3</button>
+        </div>
+
+        <!-- Search -->
+        <div class="px-4 mb-3">
+          <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-md"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                 style="color:var(--text-faint)"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+            <input class="bg-transparent outline-none text-[12px] mono w-full" placeholder="搜索表名 / 注释..."
+                   style="color:var(--text-primary)" />
+          </div>
+        </div>
+
+        <!-- Table list -->
+        <div class="px-2 pb-4">
+          <!-- 高亮选中 = 我们要处理的 t_base_ent_email -->
+          <button class="row-selected w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot warn"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:#A78BFA">t_base_ent_email</span>
+                <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24">未映射</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-secondary)">企业邮箱 · 62K 行 · 4 列</div>
+            </div>
+          </button>
+
+          <button class="w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth hover:bg-white/[0.02]"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot warn"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">t_base_ent_website</span>
+                <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24">未映射</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-secondary)">企业网址 · 56K 行 · 4 列</div>
+            </div>
+          </button>
+
+          <button class="w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth hover:bg-white/[0.02]"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot warn"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">t_base_ent_branch</span>
+                <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24">未映射</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-secondary)">企业分支机构 · 35K 行 · 6 列</div>
+            </div>
+          </button>
+
+          <button class="w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth hover:bg-white/[0.02]"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot warn"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">t_base_ent_change_log</span>
+                <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24">未映射</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-secondary)">企业变更记录 · 25K 行 · 7 列</div>
+            </div>
+          </button>
+
+          <button class="w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth hover:bg-white/[0.02]"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot warn"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">t_base_ent_wechat_public</span>
+                <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24">未映射</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-secondary)">微信公众号 · 12K 行 · 5 列</div>
+            </div>
+          </button>
+
+          <div class="px-3 py-2 mt-2 mono text-[10.5px]" style="color:var(--text-faint)">
+            ── 已映射 12 张 ─────────────────
+          </div>
+
+          <button class="w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth opacity-65 hover:opacity-100"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot ok"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-secondary)">t_base_entity_info</span>
+                <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">已映射 3</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-tertiary)">企业基本信息 · 105K 行 · 32 列</div>
+            </div>
+          </button>
+
+          <button class="w-full text-left px-3 py-2.5 mb-1.5 rounded-lg flex items-center gap-2 smooth opacity-65 hover:opacity-100"
+                  style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <i class="dot ok"></i>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-secondary)">t_base_ent_shareholder</span>
+                <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">已映射 3</span>
+              </div>
+              <div class="text-[10.5px] mt-0.5" style="color:var(--text-tertiary)">股东持股 · 524K 行 · 8 列</div>
+            </div>
+          </button>
+
+          <div class="text-[10.5px] mono px-3 py-2" style="color:var(--text-faint)">+10 更多已映射表</div>
+        </div>
+      </aside>
+
+      <!-- Right: column detail panel -->
+      <main class="flex-1 overflow-y-auto">
+        <div class="max-w-[900px] mx-auto px-8 py-6">
+          <!-- Selected table header -->
+          <div class="flex items-center gap-3 mb-1">
+            <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">SELECTED TABLE</span>
+            <span class="chip" style="background:rgba(251,191,36,0.10); color:#FBBF24"><i class="dot warn mr-1"></i>未映射</span>
+          </div>
+          <h2 class="display text-[26px] font-semibold mb-1" style="color:var(--text-primary)">t_base_ent_email</h2>
+          <div class="text-[12.5px] mb-5" style="color:var(--text-secondary)">企业邮箱 · 62,488 行 · 4 列 · MySQL · 主键候选 <span class="mono" style="color:#4DD6FF">rid</span></div>
+
+          <!-- Column detail table -->
+          <div class="mono text-[10px] tracking-widest mb-2" style="color:var(--text-tertiary)">COLUMNS · 4 列 + 3 行样例</div>
+          <div class="rounded-xl overflow-hidden" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <div class="grid gap-2 px-4 py-2.5 border-b text-[10px] mono uppercase tracking-widest"
+                 style="grid-template-columns: 220px 110px 1fr 220px; border-color:var(--border-faint); color:var(--text-tertiary); background:rgba(127,127,127,0.03)">
+              <span>列名</span><span>类型</span><span>注释</span><span>样例值（行 1）</span>
+            </div>
+
+            <div class="grid gap-2 px-4 py-3 items-center border-b"
+                 style="grid-template-columns: 220px 110px 1fr 220px; border-color:var(--border-faint)">
+              <div class="flex items-center gap-2">
+                <span class="chip" style="background:rgba(167,139,250,0.10); color:#A78BFA">PK</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">rid</span>
+              </div>
+              <span class="mono text-[11px]" style="color:#4DD6FF">VARCHAR(32)</span>
+              <span class="text-[12px]" style="color:var(--text-tertiary)">记录唯一 ID</span>
+              <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">EM_91310115MA1H1Q...</span>
+            </div>
+
+            <div class="grid gap-2 px-4 py-3 items-center border-b"
+                 style="grid-template-columns: 220px 110px 1fr 220px; border-color:var(--border-faint)">
+              <div class="flex items-center gap-2">
+                <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">FK?</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">entity_id</span>
+              </div>
+              <span class="mono text-[11px]" style="color:#4DD6FF">VARCHAR(32)</span>
+              <span class="text-[12px]" style="color:var(--text-tertiary)">企业 ID（疑似指向 t_base_entity_info.entity_id）</span>
+              <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">100003263</span>
+            </div>
+
+            <div class="grid gap-2 px-4 py-3 items-center border-b"
+                 style="grid-template-columns: 220px 110px 1fr 220px; border-color:var(--border-faint)">
+              <span class="mono text-[12.5px]" style="color:var(--text-primary)">email_addr</span>
+              <span class="mono text-[11px]" style="color:#4DD6FF">VARCHAR(128)</span>
+              <span class="text-[12px]" style="color:var(--text-tertiary)">邮箱地址</span>
+              <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">contact@hongjin-jc.com</span>
+            </div>
+
+            <div class="grid gap-2 px-4 py-3 items-center"
+                 style="grid-template-columns: 220px 110px 1fr 220px">
+              <span class="mono text-[12.5px]" style="color:var(--text-primary)">is_primary</span>
+              <span class="mono text-[11px]" style="color:#4DD6FF">CHAR(1)</span>
+              <span class="text-[12px]" style="color:var(--text-tertiary)">主邮箱标识 (Y/N)</span>
+              <span class="mono text-[11px]" style="color:var(--text-secondary)">Y</span>
+            </div>
+          </div>
+
+          <!-- Hint -->
+          <div class="mt-5 px-4 py-3 rounded-lg flex items-start gap-3"
+               style="background:rgba(167,139,250,0.06); border:1px solid rgba(167,139,250,0.20)">
+            <span class="mt-0.5" style="color:#A78BFA">🤖</span>
+            <div class="flex-1">
+              <div class="text-[12.5px]" style="color:var(--text-primary)">已识别此表为「未映射」状态</div>
+              <div class="text-[11.5px] mt-1" style="color:var(--text-secondary)">
+                进入下一步后 AI 会基于表 schema + 注释 + 样例值，从蓝象本体的 41 个类中推断最匹配的目标类，并为 4 列各自给出谓词候选 + 置信度。
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Bottom action bar -->
+    <div class="px-6 py-3 border-t flex items-center gap-3"
+         style="border-color:var(--border-faint); background:var(--bg-side); backdrop-filter:blur(8px)">
+      <span class="text-[12px]" style="color:var(--text-tertiary)">已选 1 张表 · 4 列 · 62K 行</span>
+      <span style="color:var(--text-faint)">·</span>
+      <span class="text-[12px]" style="color:var(--text-tertiary)">本体: <span class="mono" style="color:#34D399">蓝象 0503</span></span>
+      <button class="ml-auto px-3 py-[7px] rounded text-[12px] mono smooth"
+              style="background:var(--bg-card); color:var(--text-tertiary); border:1px solid var(--border-faint)">
+        批量模式
+      </button>
+      <button onclick="goStep(2)"
+              class="px-4 py-[7px] rounded text-[12.5px] font-semibold smooth flex items-center gap-2"
+              style="background:linear-gradient(135deg,#4DD6FF 0%,#A78BFA 100%); color:#fff; box-shadow:0 4px 16px rgba(139,92,246,0.32)">
+        AI 推断映射 → <span>🤖</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <!--   PHASE 2 · ALIGN                                                  -->
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <section id="phase-2" class="hidden canvas-grid" style="min-height:calc(100vh - 122px)">
+    <div class="overflow-y-auto" style="height:calc(100vh - 122px - 64px)">
+      <div class="max-w-[1200px] mx-auto px-8 py-6">
+
+        <!-- AI 状态 banner -->
+        <div class="mb-6 px-4 py-3 rounded-lg flex items-center gap-3"
+             style="background:linear-gradient(90deg,rgba(77,214,255,0.06),rgba(167,139,250,0.06));
+                    border:1px solid rgba(167,139,250,0.20)">
+          <div class="flex items-center gap-2">
+            <span class="text-[18px]">🤖</span>
+            <div>
+              <div class="text-[12.5px]" style="color:var(--text-primary)">AI 推断完成 · GPT 5.4 · 1.2s</div>
+              <div class="text-[10.5px] mt-0.5 mono" style="color:var(--text-tertiary)">
+                启发式预筛 41 类 → top-5 → LLM 精化（context 18.6K tokens）
+              </div>
+            </div>
+          </div>
+          <span class="ml-auto chip" style="background:rgba(52,211,153,0.10); color:#34D399">置信度均值 0.85</span>
+        </div>
+
+        <!-- 主候选类 + 备选 -->
+        <div class="mb-6">
+          <div class="mono text-[10px] tracking-widest mb-3" style="color:var(--text-tertiary)">CLASS CANDIDATES · 推断目标类</div>
+          <div class="grid grid-cols-3 gap-3">
+
+            <!-- 主候选 -->
+            <div class="row-selected rounded-xl p-4"
+                 style="background:var(--bg-card); border:1px solid var(--border-faint)">
+              <div class="flex items-start justify-between mb-2">
+                <div class="flex items-center gap-2">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A78BFA" stroke-width="2">
+                    <circle cx="12" cy="12" r="3"/><circle cx="5" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
+                  </svg>
+                  <span class="mono text-[12.5px]" style="color:#A78BFA">:EnterpriseEmail</span>
+                </div>
+                <span class="chip conf-high">94%</span>
+              </div>
+              <div class="display text-[16px] font-semibold mb-1" style="color:var(--text-primary)">企业邮箱</div>
+              <div class="text-[11px] mb-2" style="color:var(--text-tertiary)">L2 · 资源项</div>
+              <div class="conf-bar mb-2"><i style="width:94%; background:#34D399"></i></div>
+              <p class="text-[11.5px] leading-snug" style="color:var(--text-secondary)">
+                <span style="color:var(--text-tertiary)">推断理由：</span>
+                表名 <span class="mono">t_base_ent_email</span> + 注释「企业邮箱」+ 含 <span class="mono">entity_id</span> / <span class="mono">email_addr</span> 列与该类高度匹配。
+              </p>
+            </div>
+
+            <!-- 备选 1 -->
+            <div class="rounded-xl p-4 opacity-65 hover:opacity-100 cursor-pointer smooth"
+                 style="background:var(--bg-card); border:1px solid var(--border-faint)">
+              <div class="flex items-start justify-between mb-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">:Channel</span>
+                <span class="chip conf-low">32%</span>
+              </div>
+              <div class="display text-[16px] font-semibold mb-1" style="color:var(--text-primary)">渠道/通道</div>
+              <div class="text-[11px] mb-2" style="color:var(--text-tertiary)">L1 · 资源项</div>
+              <div class="conf-bar mb-2"><i style="width:32%; background:#F472B6"></i></div>
+              <p class="text-[11.5px] leading-snug" style="color:var(--text-secondary)">
+                邮箱可视为通信渠道，但 Channel 类更偏抽象，缺 email 专用属性。
+              </p>
+            </div>
+
+            <!-- 备选 2 -->
+            <div class="rounded-xl p-4 opacity-65 hover:opacity-100 cursor-pointer smooth"
+                 style="background:var(--bg-card); border:1px solid var(--border-faint)">
+              <div class="flex items-start justify-between mb-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">:Account</span>
+                <span class="chip conf-low">18%</span>
+              </div>
+              <div class="display text-[16px] font-semibold mb-1" style="color:var(--text-primary)">账户/账务</div>
+              <div class="text-[11px] mb-2" style="color:var(--text-tertiary)">L1 · 资源项</div>
+              <div class="conf-bar mb-2"><i style="width:18%; background:#F472B6"></i></div>
+              <p class="text-[11.5px] leading-snug" style="color:var(--text-secondary)">
+                语义偏离 —— 邮箱不是账户。
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subject IRI 模板（推断） -->
+        <div class="mb-6">
+          <div class="flex items-center justify-between mb-2">
+            <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">SUBJECT MAP · AI 推断主语模板</span>
+            <span class="chip conf-high">98%</span>
+          </div>
+          <div class="rounded-xl px-4 py-3 mono text-[12.5px] flex items-center gap-1 flex-wrap"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span style="color:var(--text-tertiary)">data:enterprise_email/</span>
+            <span class="ttl-var">{rid}</span>
+            <span class="ml-auto text-[10.5px]" style="color:var(--text-faint)">主键来源 · rid (PK · UNIQUE)</span>
+          </div>
+        </div>
+
+        <!-- PO 推断表（核心） -->
+        <div class="mb-6">
+          <div class="flex items-center justify-between mb-3">
+            <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">PREDICATE-OBJECT 推断 · 4 候选</span>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px]" style="color:var(--text-secondary)">已确认 <b style="color:#34D399">2</b> / 4</span>
+              <button class="chip smooth" style="background:rgba(52,211,153,0.14); color:#34D399; border:1px solid rgba(52,211,153,0.34)">
+                ✓ 全接受 ≥90%
+              </button>
+              <button class="chip smooth" style="background:rgba(127,127,127,0.05); color:var(--text-tertiary); border:1px solid var(--border-faint)">
+                ✗ 拒绝全部 &lt;70%
+              </button>
+            </div>
+          </div>
+
+          <div class="rounded-xl overflow-hidden" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <div class="grid gap-2 px-4 py-2.5 border-b mono text-[10px] uppercase tracking-widest"
+                 style="grid-template-columns: 200px 80px minmax(220px,1fr) 100px 200px 130px;
+                        border-color:var(--border-faint); color:var(--text-tertiary); background:rgba(127,127,127,0.03)">
+              <span>SQL Column</span>
+              <span>OP/DP</span>
+              <span class="text-center">Predicate (推断)</span>
+              <span class="text-center">Confidence</span>
+              <span>Sample / Range</span>
+              <span class="text-right">Action</span>
+            </div>
+
+            <!-- Row 1 · 已接受 -->
+            <div class="grid gap-2 px-4 py-3 items-center border-b"
+                 style="grid-template-columns: 200px 80px minmax(220px,1fr) 100px 200px 130px;
+                        border-color:var(--border-faint); background:rgba(52,211,153,0.02)">
+              <div class="flex items-center gap-2">
+                <span class="chip" style="background:rgba(167,139,250,0.10); color:#A78BFA">PK</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">rid</span>
+              </div>
+              <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+              <span class="mono text-[12.5px] text-center" style="color:#A78BFA">:emailRecordId</span>
+              <span class="chip conf-high text-center">99%</span>
+              <span class="mono text-[11px]" style="color:#34D399">xsd:string</span>
+              <span class="text-right">
+                <span class="chip" style="background:rgba(52,211,153,0.16); color:#34D399; border:1px solid rgba(52,211,153,0.36)">✓ 已接受</span>
+              </span>
+            </div>
+
+            <!-- Row 2 · 已接受 -->
+            <div class="grid gap-2 px-4 py-3 items-center border-b"
+                 style="grid-template-columns: 200px 80px minmax(220px,1fr) 100px 200px 130px;
+                        border-color:var(--border-faint); background:rgba(52,211,153,0.02)">
+              <div class="flex items-center gap-2">
+                <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">FK?</span>
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">entity_id</span>
+              </div>
+              <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">OP</span>
+              <span class="mono text-[12.5px] text-center" style="color:#A78BFA">:belongsToEnterprise</span>
+              <span class="chip conf-high text-center">92%</span>
+              <span class="mono text-[11px]" style="color:#A78BFA">→ :Enterprise</span>
+              <span class="text-right">
+                <span class="chip" style="background:rgba(52,211,153,0.16); color:#34D399; border:1px solid rgba(52,211,153,0.36)">✓ 已接受</span>
+              </span>
+            </div>
+
+            <!-- Row 3 · 待审 -->
+            <div class="grid gap-2 px-4 py-3 items-center border-b"
+                 style="grid-template-columns: 200px 80px minmax(220px,1fr) 100px 200px 130px;
+                        border-color:var(--border-faint)">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">email_addr</span>
+              </div>
+              <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+              <span class="mono text-[12.5px] text-center" style="color:#A78BFA">:emailAddress</span>
+              <span class="chip conf-high text-center">98%</span>
+              <span class="mono text-[11px]" style="color:#34D399">xsd:string</span>
+              <span class="text-right flex items-center justify-end gap-1">
+                <button class="w-6 h-6 grid place-items-center rounded smooth" style="background:rgba(52,211,153,0.10); color:#34D399; border:1px solid rgba(52,211,153,0.34)" title="接受">✓</button>
+                <button class="w-6 h-6 grid place-items-center rounded smooth" style="background:rgba(244,114,182,0.06); color:#F472B6; border:1px solid var(--border-faint)" title="拒绝">✗</button>
+                <button class="w-6 h-6 grid place-items-center rounded smooth" style="background:var(--bg-elev); color:var(--text-tertiary); border:1px solid var(--border-faint)" title="修改">✎</button>
+              </span>
+            </div>
+
+            <!-- Row 4 · 中等置信度（is_primary） -->
+            <div class="grid gap-2 px-4 py-3 items-center"
+                 style="grid-template-columns: 200px 80px minmax(220px,1fr) 100px 200px 130px">
+              <div class="flex items-center gap-2">
+                <span class="mono text-[12.5px]" style="color:var(--text-primary)">is_primary</span>
+              </div>
+              <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+              <span class="mono text-[12.5px] text-center" style="color:#A78BFA">:isPrimaryEmail</span>
+              <span class="chip conf-mid text-center">76%</span>
+              <span class="mono text-[11px]" style="color:#FBBF24" title="LLM 推断需 Y/N → boolean 转换">xsd:boolean ⚠</span>
+              <span class="text-right flex items-center justify-end gap-1">
+                <button class="w-6 h-6 grid place-items-center rounded smooth" style="background:rgba(52,211,153,0.10); color:#34D399; border:1px solid rgba(52,211,153,0.34)" title="接受">✓</button>
+                <button class="w-6 h-6 grid place-items-center rounded smooth" style="background:rgba(244,114,182,0.06); color:#F472B6; border:1px solid var(--border-faint)" title="拒绝">✗</button>
+                <button class="w-6 h-6 grid place-items-center rounded smooth" style="background:var(--bg-elev); color:var(--text-tertiary); border:1px solid var(--border-faint)" title="修改">✎</button>
+              </span>
+            </div>
+          </div>
+
+          <!-- 推断详情 hover popover 模拟 -->
+          <div class="mt-3 px-3 py-2 rounded-lg flex items-start gap-2"
+               style="background:rgba(251,191,36,0.06); border:1px solid rgba(251,191,36,0.20)">
+            <span style="color:#FBBF24">⚠</span>
+            <div class="text-[11.5px] leading-snug" style="color:var(--text-secondary)">
+              <span style="color:#FBBF24">类型转换警告：</span>
+              <span class="mono">is_primary</span> 在源表里是 CHAR(1) Y/N，要映射为 xsd:boolean 需在 source SQL 中加 CAST：
+              <span class="mono">CASE WHEN is_primary='Y' THEN 1 ELSE 0 END AS is_primary_bool</span>。点击 ✎ 编辑修复。
+            </div>
+          </div>
+        </div>
+
+        <!-- 进度条 + 反向链接候选 -->
+        <div class="mb-6">
+          <div class="mono text-[10px] tracking-widest mb-3" style="color:var(--text-tertiary)">REVERSE LINK · 反向连接候选 (FK 推断)</div>
+          <div class="rounded-xl px-4 py-3 flex items-center gap-3"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono text-[12px]" style="color:#4DD6FF">:Enterprise</span>
+            <span class="text-[11px]" style="color:var(--text-faint)">─</span>
+            <span class="mono text-[12px]" style="color:#A78BFA">:hasEnterpriseEmail</span>
+            <span class="text-[11px]" style="color:var(--text-faint)">─►</span>
+            <span class="mono text-[12px]" style="color:#34D399">:EnterpriseEmail</span>
+            <span class="ml-auto chip conf-high">88%</span>
+            <button class="chip smooth" style="background:rgba(52,211,153,0.10); color:#34D399; border:1px solid rgba(52,211,153,0.34)">+ 添加反向</button>
+          </div>
+          <div class="text-[11px] mt-1.5 px-2" style="color:var(--text-tertiary)">
+            FK <span class="mono">entity_id</span> 反向推断 · 让企业可以反查所有邮箱
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom action bar -->
+    <div class="px-6 py-3 border-t flex items-center gap-3"
+         style="border-color:var(--border-faint); background:var(--bg-side); backdrop-filter:blur(8px)">
+      <span class="text-[12px]" style="color:var(--text-tertiary)">AI 推断进度</span>
+      <div class="conf-bar w-40"><i style="width:50%; background:linear-gradient(90deg,#4DD6FF,#A78BFA)"></i></div>
+      <span class="mono text-[11px]" style="color:var(--text-secondary)">2 / 4 PO 已确认</span>
+      <button onclick="goStep(1)" class="ml-auto px-3 py-[7px] rounded text-[12px] mono smooth"
+              style="background:var(--bg-card); color:var(--text-tertiary); border:1px solid var(--border-faint)">
+        ← 上一步
+      </button>
+      <button onclick="goStep(3)" class="px-4 py-[7px] rounded text-[12.5px] font-semibold smooth flex items-center gap-2"
+              style="background:linear-gradient(135deg,#4DD6FF 0%,#A78BFA 100%); color:#fff; box-shadow:0 4px 16px rgba(139,92,246,0.32)">
+        进入编辑器 → ✎
+      </button>
+    </div>
+  </section>
+
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <!--   PHASE 3 · AUTHOR                                                 -->
+  <!-- ═════════════════════════════════════════════════════════════════ -->
+  <section id="phase-3" class="hidden" style="height:calc(100vh - 122px)">
+    <div class="flex flex-col h-full">
+
+      <!-- View switch + breadcrumb -->
+      <div class="px-6 py-2.5 border-b flex items-center gap-3"
+           style="border-color:var(--border-faint); background:var(--bg-near)">
+        <span class="text-[11px]" style="color:var(--text-secondary)">编辑映射：</span>
+        <span class="chip" style="background:rgba(167,139,250,0.10); color:#A78BFA">TM_EnterpriseEmail · 草稿</span>
+
+        <nav class="ml-auto flex items-center gap-1 p-1 rounded-lg"
+             style="background:var(--bg-card); border:1px solid var(--border-faint)">
+          <button data-author-tab="visual" class="author-btn px-3 py-1.5 rounded-md text-[12px] mono smooth"
+                  style="background:rgba(167,139,250,0.16); color:#A78BFA; border:1px solid rgba(167,139,250,0.32)">
+            ✎ Visual 工作台
+          </button>
+          <button data-author-tab="source" class="author-btn px-3 py-1.5 rounded-md text-[12px] mono smooth border border-transparent"
+                  style="color:var(--text-tertiary)">
+            { } Source · OBDA
+          </button>
+        </nav>
+      </div>
+
+      <!-- ── Visual tab ── -->
+      <div id="author-visual" class="flex-1 overflow-y-auto canvas-grid">
+        <div class="max-w-[1100px] mx-auto px-8 py-6">
+
+          <!-- Subject template (editable) -->
+          <div class="mb-5">
+            <div class="mono text-[10px] tracking-widest mb-2" style="color:var(--text-tertiary)">SUBJECT MAP</div>
+            <div class="rounded-xl p-4" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+              <div class="flex items-center gap-2 mb-2">
+                <span class="text-[11px]" style="color:var(--text-tertiary)">主语模板：</span>
+                <input value="data:enterprise_email/{rid}"
+                       class="mono text-[12.5px] flex-1 bg-transparent border-b outline-none px-1 py-1"
+                       style="color:#4DD6FF; border-color:var(--border-faint)" />
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-[11px]" style="color:var(--text-tertiary)">所属类：</span>
+                <select class="mono text-[12.5px] bg-transparent border-b outline-none px-1 py-1"
+                        style="color:#A78BFA; border-color:var(--border-faint)">
+                  <option>:EnterpriseEmail</option>
+                  <option>:Channel</option>
+                  <option>:Account</option>
+                </select>
+                <span class="ml-auto chip" style="background:rgba(52,211,153,0.10); color:#34D399"><i class="dot ok mr-1"></i>已校验</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Editable PO table -->
+          <div class="mb-5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">PREDICATE-OBJECT MAPS · 4</span>
+              <button class="chip smooth" style="background:rgba(167,139,250,0.10); color:#A78BFA; border:1px solid rgba(167,139,250,0.30)">+ 添加列映射</button>
+            </div>
+
+            <div class="rounded-xl overflow-hidden" style="background:var(--bg-card); border:1px solid var(--border-faint)">
+              <div class="grid gap-2 px-4 py-2.5 border-b mono text-[10px] uppercase tracking-widest"
+                   style="grid-template-columns: minmax(200px,1fr) 80px minmax(220px,1.2fr) 160px 160px 60px;
+                          border-color:var(--border-faint); color:var(--text-tertiary); background:rgba(127,127,127,0.03)">
+                <span>Column</span><span>Kind</span><span class="text-center">Predicate</span>
+                <span>Sample</span><span class="text-right">Range</span><span></span>
+              </div>
+
+              <div class="grid gap-2 px-4 py-3 items-center border-b" style="grid-template-columns: minmax(200px,1fr) 80px minmax(220px,1.2fr) 160px 160px 60px; border-color:var(--border-faint)">
+                <div class="flex items-center gap-2">
+                  <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">VARCHAR</span>
+                  <span class="mono text-[12.5px]" style="color:var(--text-primary)">rid</span>
+                </div>
+                <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+                <input value=":emailRecordId" class="mono text-[12.5px] text-center bg-transparent border-b outline-none px-1 py-1"
+                       style="color:#A78BFA; border-color:var(--border-faint)" />
+                <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">EM_91310115...</span>
+                <select class="mono text-[11px] text-right bg-transparent border-b outline-none px-1"
+                        style="color:#34D399; border-color:var(--border-faint)">
+                  <option>xsd:string</option><option>xsd:integer</option><option>xsd:decimal</option>
+                </select>
+                <button class="opacity-50 hover:opacity-100 text-[12px]" style="color:#F472B6">✕</button>
+              </div>
+
+              <div class="grid gap-2 px-4 py-3 items-center border-b" style="grid-template-columns: minmax(200px,1fr) 80px minmax(220px,1.2fr) 160px 160px 60px; border-color:var(--border-faint)">
+                <div class="flex items-center gap-2">
+                  <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">FK</span>
+                  <span class="mono text-[12.5px]" style="color:var(--text-primary)">entity_id</span>
+                </div>
+                <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">OP</span>
+                <input value=":belongsToEnterprise" class="mono text-[12.5px] text-center bg-transparent border-b outline-none px-1 py-1"
+                       style="color:#A78BFA; border-color:var(--border-faint)" />
+                <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">100003263</span>
+                <span class="mono text-[11px] text-right" style="color:#A78BFA">→ :Enterprise</span>
+                <button class="opacity-50 hover:opacity-100 text-[12px]" style="color:#F472B6">✕</button>
+              </div>
+
+              <div class="grid gap-2 px-4 py-3 items-center border-b" style="grid-template-columns: minmax(200px,1fr) 80px minmax(220px,1.2fr) 160px 160px 60px; border-color:var(--border-faint)">
+                <div class="flex items-center gap-2">
+                  <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">VARCHAR</span>
+                  <span class="mono text-[12.5px]" style="color:var(--text-primary)">email_addr</span>
+                </div>
+                <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+                <input value=":emailAddress" class="mono text-[12.5px] text-center bg-transparent border-b outline-none px-1 py-1"
+                       style="color:#A78BFA; border-color:var(--border-faint)" />
+                <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">contact@hongjin-jc.com</span>
+                <select class="mono text-[11px] text-right bg-transparent border-b outline-none px-1" style="color:#34D399; border-color:var(--border-faint)">
+                  <option>xsd:string</option>
+                </select>
+                <button class="opacity-50 hover:opacity-100 text-[12px]" style="color:#F472B6">✕</button>
+              </div>
+
+              <div class="grid gap-2 px-4 py-3 items-center" style="grid-template-columns: minmax(200px,1fr) 80px minmax(220px,1.2fr) 160px 160px 60px">
+                <div class="flex items-center gap-2">
+                  <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">CHAR(1)</span>
+                  <span class="mono text-[12.5px]" style="color:var(--text-primary)">is_primary</span>
+                  <span class="text-[10px]" style="color:#FBBF24" title="需 CAST">⚠</span>
+                </div>
+                <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">DP</span>
+                <input value=":isPrimaryEmail" class="mono text-[12.5px] text-center bg-transparent border-b outline-none px-1 py-1"
+                       style="color:#A78BFA; border-color:var(--border-faint)" />
+                <span class="mono text-[11px] truncate" style="color:var(--text-secondary)">Y</span>
+                <select class="mono text-[11px] text-right bg-transparent border-b outline-none px-1" style="color:#FBBF24; border-color:var(--border-faint)">
+                  <option>xsd:boolean ⚠</option>
+                  <option>xsd:string</option>
+                </select>
+                <button class="opacity-50 hover:opacity-100 text-[12px]" style="color:#F472B6">✕</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Source SQL preview -->
+          <div class="mb-5">
+            <div class="mono text-[10px] tracking-widest mb-2" style="color:var(--text-tertiary)">SOURCE SQL · 自动生成（含 CAST 修复）</div>
+            <pre class="rounded-xl px-4 py-3 mono text-[11.5px] leading-relaxed overflow-x-auto"
+                 style="background:var(--bg-code); border:1px solid var(--border-faint); color:#cae9ff">
+<span class="ttl-keyword">SELECT</span> rid, entity_id, email_addr,
+       <span class="ttl-keyword">CASE WHEN</span> is_primary=<span class="ttl-string">'Y'</span> <span class="ttl-keyword">THEN</span> <span class="ttl-string">true</span> <span class="ttl-keyword">ELSE</span> <span class="ttl-string">false</span> <span class="ttl-keyword">END</span> <span class="ttl-keyword">AS</span> is_primary_bool
+<span class="ttl-keyword">FROM</span> t_base_ent_email
+<span class="ttl-keyword">WHERE</span> rid <span class="ttl-keyword">IS NOT NULL</span>
+  <span class="ttl-keyword">AND</span> email_addr <span class="ttl-keyword">IS NOT NULL</span>
+            </pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Source tab ── -->
+      <div id="author-source" class="hidden flex-1 overflow-y-auto"
+           style="background:var(--bg-code)">
+        <pre class="mono text-[12.5px] leading-[1.7] px-6 py-5">
+<span style="display:inline-block; width:32px; color:var(--text-faint); user-select:none">  1</span><span class="ttl-cmt">;; AlitaSense · 新增映射 — TM_EnterpriseEmail · 草稿</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  2</span><span class="ttl-cmt">;; 由 AI 推断生成 (GPT 5.4, conf=0.85)，已通过 ontop validate</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  3</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  4</span><span class="ttl-keyword">mappingId</span>   <span class="ttl-iri">EnterpriseEmail-info</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  5</span><span class="ttl-keyword">target</span>      <span class="ttl-iri">data:enterprise_email/</span><span class="ttl-var">{rid}</span> <span class="ttl-keyword">a</span> <span class="ttl-class">:EnterpriseEmail</span> <span class="ttl-punct">;</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  6</span>                <span class="ttl-prefix">:emailRecordId</span> <span class="ttl-string">"</span><span class="ttl-var">{rid}</span><span class="ttl-string">"</span><span class="ttl-punct">^^</span><span class="ttl-class">xsd:string</span> <span class="ttl-punct">;</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  7</span>                <span class="ttl-prefix">:emailAddress</span> <span class="ttl-string">"</span><span class="ttl-var">{email_addr}</span><span class="ttl-string">"</span><span class="ttl-punct">^^</span><span class="ttl-class">xsd:string</span> <span class="ttl-punct">;</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  8</span>                <span class="ttl-prefix">:isPrimaryEmail</span> <span class="ttl-string">"</span><span class="ttl-var">{is_primary_bool}</span><span class="ttl-string">"</span><span class="ttl-punct">^^</span><span class="ttl-class">xsd:boolean</span> <span class="ttl-punct">.</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)">  9</span><span class="ttl-keyword">source</span>      <span class="ttl-keyword">SELECT</span> rid, entity_id, email_addr,
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 10</span>                     <span class="ttl-keyword">CASE WHEN</span> is_primary=<span class="ttl-string">'Y'</span> <span class="ttl-keyword">THEN</span> <span class="ttl-string">true</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 11</span>                          <span class="ttl-keyword">ELSE</span> <span class="ttl-string">false</span> <span class="ttl-keyword">END</span> <span class="ttl-keyword">AS</span> is_primary_bool
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 12</span>              <span class="ttl-keyword">FROM</span> t_base_ent_email
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 13</span>              <span class="ttl-keyword">WHERE</span> rid <span class="ttl-keyword">IS NOT NULL</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 14</span>                <span class="ttl-keyword">AND</span> email_addr <span class="ttl-keyword">IS NOT NULL</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 15</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 16</span><span class="ttl-keyword">mappingId</span>   <span class="ttl-iri">EnterpriseEmail-link</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 17</span><span class="ttl-keyword">target</span>      <span class="ttl-iri">data:enterprise/</span><span class="ttl-var">{entity_id}</span> <span class="ttl-prefix">:hasEnterpriseEmail</span> <span class="ttl-iri">data:enterprise_email/</span><span class="ttl-var">{rid}</span> <span class="ttl-punct">.</span>
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 18</span><span class="ttl-keyword">source</span>      <span class="ttl-keyword">SELECT</span> rid, entity_id <span class="ttl-keyword">FROM</span> t_base_ent_email
+<span style="display:inline-block; width:32px; color:var(--text-faint)"> 19</span>              <span class="ttl-keyword">WHERE</span> entity_id <span class="ttl-keyword">IS NOT NULL</span> <span class="ttl-keyword">AND</span> rid <span class="ttl-keyword">IS NOT NULL</span>
+        </pre>
+      </div>
+
+      <!-- ── Bottom action bar (Phase 3) ── -->
+      <div class="px-6 py-3 border-t flex items-center gap-3"
+           style="border-color:var(--border-faint); background:var(--bg-side); backdrop-filter:blur(8px)">
+        <!-- 校验状态 -->
+        <span class="flex items-center gap-1.5 text-[11.5px]" style="color:#34D399">
+          <i class="dot ok"></i>语法 + 本体校验通过
+        </span>
+        <span style="color:var(--text-faint)">·</span>
+        <span class="text-[11px]" style="color:var(--text-tertiary)">2 个 mappingId · 5 PO · 备份历史 12 版</span>
+
+        <button class="ml-auto px-3 py-[7px] rounded text-[12px] mono smooth"
+                style="background:var(--bg-card); color:var(--text-tertiary); border:1px solid var(--border-faint)"
+                onclick="goStep(2)">
+          ← 返回 AI 推断
+        </button>
+        <button class="px-3 py-[7px] rounded text-[12px] mono smooth"
+                style="background:var(--bg-card); color:var(--text-secondary); border:1px solid var(--border-faint)">
+          🔍 ontop validate
+        </button>
+        <button class="px-3 py-[7px] rounded text-[12px] mono smooth"
+                style="background:var(--bg-card); color:var(--text-secondary); border:1px solid var(--border-faint)">
+          🧪 Preview SQL (v2)
+        </button>
+        <button class="px-3 py-[7px] rounded text-[12px] mono smooth"
+                style="background:rgba(167,139,250,0.10); color:#A78BFA; border:1px solid rgba(167,139,250,0.30)">
+          💾 保存草稿
+        </button>
+        <button class="px-4 py-[7px] rounded text-[12.5px] font-semibold smooth flex items-center gap-2"
+                style="background:linear-gradient(135deg,#34D399 0%,#A78BFA 100%); color:#fff; box-shadow:0 4px 16px rgba(52,211,153,0.32)">
+          ✓ 保存并提示重启 Ontop
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // Step navigation
+    const phases = {
+      1: document.getElementById('phase-1'),
+      2: document.getElementById('phase-2'),
+      3: document.getElementById('phase-3'),
+    };
+    const stepBtns = document.querySelectorAll('.step-btn');
+
+    function goStep(n) {
+      Object.entries(phases).forEach(([k, el]) => el.classList.toggle('hidden', +k !== n));
+      stepBtns.forEach((btn, i) => {
+        const step = +btn.dataset.step;
+        const circle = btn.querySelector('.step-circle');
+        const isActive = step === n;
+        const isPast = step < n;
+        if (isActive) {
+          btn.style.background = 'rgba(167,139,250,0.16)';
+          btn.style.border = '1px solid rgba(167,139,250,0.32)';
+          circle.style.background = '#A78BFA';
+          circle.style.color = '#fff';
+          circle.textContent = step;
+        } else if (isPast) {
+          btn.style.background = 'transparent';
+          btn.style.border = '1px solid transparent';
+          circle.style.background = 'rgba(52,211,153,0.18)';
+          circle.style.color = '#34D399';
+          circle.textContent = '✓';
+        } else {
+          btn.style.background = 'transparent';
+          btn.style.border = '1px solid transparent';
+          circle.style.background = 'rgba(127,127,127,0.10)';
+          circle.style.color = 'var(--text-tertiary)';
+          circle.textContent = step;
+        }
+      });
+      window.scrollTo(0, 0);
+    }
+
+    stepBtns.forEach((btn) => {
+      btn.addEventListener('click', () => goStep(+btn.dataset.step));
+    });
+
+    // Author tab switch
+    const authorBtns = document.querySelectorAll('.author-btn');
+    authorBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const t = btn.dataset.authorTab;
+        authorBtns.forEach((b) => {
+          if (b === btn) {
+            b.style.background = 'rgba(167,139,250,0.16)';
+            b.style.color = '#A78BFA';
+            b.style.border = '1px solid rgba(167,139,250,0.32)';
+          } else {
+            b.style.background = 'transparent';
+            b.style.color = 'var(--text-tertiary)';
+            b.style.border = '1px solid transparent';
+          }
+        });
+        document.getElementById('author-visual').classList.toggle('hidden', t !== 'visual');
+        document.getElementById('author-source').classList.toggle('hidden', t !== 'source');
+      });
+    });
+
+    function toggleTheme() {
+      const r = document.documentElement;
+      r.dataset.theme = (r.dataset.theme === 'dark') ? 'light' : 'dark';
+    }
+
+    goStep(1);
+  </script>
+</body>
+</html>
