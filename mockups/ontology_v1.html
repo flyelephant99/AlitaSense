@@ -1,0 +1,582 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <title>AlitaSense · Ontology Visualization Mockup v0.1</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root[data-theme="dark"] {
+      --bg-void:#06070d; --bg-near:#0b0d17; --bg-card:#11141f; --bg-elev:#161a28;
+      --bg-glass:rgba(17,20,31,0.55); --bg-side:rgba(11,13,23,0.92);
+      --border-faint:rgba(255,255,255,0.06); --border-base:rgba(255,255,255,0.10);
+      --border-strong:rgba(255,255,255,0.18);
+      --text-primary:#f0f3fa; --text-secondary:#a8b0c2; --text-tertiary:#6b7385; --text-faint:#4a5263;
+      --grid-dot:rgba(139,92,246,0.07); --halo:rgba(139,92,246,0.18);
+    }
+    :root[data-theme="light"] {
+      --bg-void:#f4f6fb; --bg-near:#ecf0f7; --bg-card:#ffffff; --bg-elev:#f8fafd;
+      --bg-glass:rgba(255,255,255,0.75); --bg-side:rgba(248,250,253,0.92);
+      --border-faint:rgba(11,13,23,0.06); --border-base:rgba(11,13,23,0.10);
+      --border-strong:rgba(11,13,23,0.18);
+      --text-primary:#0b0d17; --text-secondary:#475569; --text-tertiary:#64748b; --text-faint:#94a3b8;
+      --grid-dot:rgba(99,102,241,0.07); --halo:rgba(99,102,241,0.20);
+    }
+    html,body{ background:var(--bg-void); color:var(--text-primary); font-family: -apple-system,"Segoe UI","PingFang SC",sans-serif; }
+    .mono{ font-family: ui-monospace,"SF Mono","JetBrains Mono",monospace; }
+    .display{ font-family: "Space Grotesk", system-ui, sans-serif; letter-spacing:-0.01em; }
+
+    /* Canvas grid 点阵 */
+    .canvas-grid{
+      background-image:
+        radial-gradient(circle at 1px 1px, var(--grid-dot) 1.2px, transparent 0);
+      background-size: 22px 22px;
+    }
+    /* 软光晕（主面板 ambient） */
+    .canvas-halo::before{
+      content:""; position:absolute; inset:0;
+      background:
+        radial-gradient(60% 40% at 18% 10%, rgba(139,92,246,0.10), transparent 60%),
+        radial-gradient(50% 40% at 82% 80%, rgba(77,214,255,0.08), transparent 60%);
+      pointer-events:none;
+    }
+    /* 玻璃节点：背景半透 + 1px 高光描边 */
+    .node-rect{
+      transition: transform 200ms cubic-bezier(.4,0,.2,1), filter 200ms;
+    }
+    .node-rect:hover{ transform: translate(0,-1px); filter: brightness(1.08); }
+    .smooth{ transition: all 220ms cubic-bezier(.4,0,.2,1); }
+    .ring-pulse{ animation: pulse 2.4s ease-in-out infinite; transform-origin:center; }
+    @keyframes pulse{
+      0%,100%{ opacity:.55; r:30 }
+      50%{ opacity:.15; r:38 }
+    }
+    /* Tab indicator */
+    .tab-active{ background: rgba(139,92,246,0.14); color:#A78BFA; border-color: rgba(139,92,246,0.32); }
+    /* Chip */
+    .chip{ font-family: ui-monospace,monospace; font-size:11px; padding:3px 8px; border-radius:6px; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- ─────────── Top Bar ─────────── -->
+  <header class="px-6 py-3.5 border-b flex items-center gap-6"
+          style="border-color:var(--border-faint); background:var(--bg-side); backdrop-filter:blur(8px)">
+    <div class="flex items-center gap-2">
+      <span class="display text-[15px] font-semibold" style="color:var(--text-primary)">AlitaSense</span>
+      <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">/ ONTOLOGY</span>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span class="chip" style="background:rgba(139,92,246,0.10); color:#A78BFA">15 类</span>
+      <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">23 对象属性</span>
+      <span class="chip" style="background:rgba(52,211,153,0.10); color:#34D399">31 数据属性</span>
+    </div>
+
+    <!-- Tab switcher -->
+    <nav class="ml-auto flex items-center gap-1 p-1 rounded-lg"
+         style="background:var(--bg-card); border:1px solid var(--border-faint)">
+      <button data-tab="tree"   class="tab-btn smooth px-3 py-1.5 rounded-md text-[12px] mono border border-transparent" style="color:var(--text-tertiary)">类层次树</button>
+      <button data-tab="inh"    class="tab-btn smooth px-3 py-1.5 rounded-md text-[12px] mono tab-active">继承图 · LR</button>
+      <button data-tab="rel"    class="tab-btn smooth px-3 py-1.5 rounded-md text-[12px] mono border border-transparent" style="color:var(--text-tertiary)">关系图</button>
+    </nav>
+
+    <!-- Toolbar -->
+    <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 px-2.5 py-1.5 rounded-md"
+           style="background:var(--bg-card); border:1px solid var(--border-faint); width:200px">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+             style="color:var(--text-faint)"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+        <input class="bg-transparent outline-none text-[12px] mono w-full" placeholder="过滤类名 / IRI…"
+               style="color:var(--text-primary)" />
+      </div>
+      <button title="缩小" class="w-7 h-7 grid place-items-center rounded smooth hover:opacity-100"
+              style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-tertiary); opacity:.85">−</button>
+      <button title="居中" class="w-7 h-7 grid place-items-center rounded mono text-[10px] smooth hover:opacity-100"
+              style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-tertiary); opacity:.85">100%</button>
+      <button title="放大" class="w-7 h-7 grid place-items-center rounded smooth hover:opacity-100"
+              style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-tertiary); opacity:.85">+</button>
+      <span class="w-px h-5 mx-1" style="background:var(--border-faint)"></span>
+      <button onclick="toggleTheme()" class="w-7 h-7 grid place-items-center rounded smooth"
+              style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-tertiary)" title="切换主题">◐</button>
+    </div>
+  </header>
+
+  <!-- ─────────── Body ─────────── -->
+  <main class="flex" style="height:calc(100vh - 57px)">
+    <!-- Canvas -->
+    <section id="canvas-area" class="flex-1 relative canvas-grid canvas-halo overflow-hidden">
+
+      <!-- ===== INHERITANCE GRAPH (LR) ===== -->
+      <div id="view-inh" class="absolute inset-0 overflow-auto">
+        <svg viewBox="0 0 1180 580" class="block mx-auto my-6" style="width:1180px; height:580px">
+          <defs>
+            <!-- Edge gradient: 紫 → 青 -->
+            <linearGradient id="edge-grad" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%"  stop-color="#A78BFA" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#4DD6FF" stop-opacity="0.55"/>
+            </linearGradient>
+            <!-- Arrow head -->
+            <marker id="arrow-inh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#4DD6FF" opacity="0.7"/>
+            </marker>
+            <!-- Soft drop shadow -->
+            <filter id="soft-shadow" x="-50%" y="-50%" width="200%" height="200%">
+              <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#000" flood-opacity="0.32"/>
+            </filter>
+            <!-- Selected glow -->
+            <filter id="sel-glow">
+              <feGaussianBlur stdDeviation="6" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+
+          <!-- Edges (drawn first so they sit behind nodes) -->
+          <g stroke="url(#edge-grad)" stroke-width="1.4" fill="none" marker-end="url(#arrow-inh)">
+            <!-- L0 → L1 -->
+            <path d="M150,290 C220,290 220,90 290,90"/>
+            <path d="M150,290 C220,290 220,210 290,210"/>
+            <path d="M150,290 C220,290 220,370 290,370"/>
+            <path d="M150,290 C220,290 220,490 290,490"/>
+            <!-- L1 (Participant @y=90) → L2 -->
+            <path d="M410,90  C490,90  490,40  570,40"/>
+            <path d="M410,90  C490,90  490,90  570,90"/>
+            <path d="M410,90  C490,90  490,140 570,140"/>
+            <path d="M410,90  C490,90  490,190 570,190"/>
+            <path d="M410,90  C490,90  490,240 570,240"/>
+            <path d="M410,90  C490,90  490,290 570,290"/>
+            <!-- L1 (ResourceItem @y=210) → L2 -->
+            <path d="M410,210 C490,210 490,360 570,360"/>
+            <path d="M410,210 C490,210 490,410 570,410"/>
+            <!-- L1 (Activity @y=370) → L2 -->
+            <path d="M410,370 C490,370 490,460 570,460"/>
+            <path d="M410,370 C490,370 490,510 570,510"/>
+            <!-- L2 → L3 -->
+            <path d="M690,90  C770,90  770,40  850,40"/>
+            <path d="M690,90  C770,90  770,90  850,90"/>
+            <path d="M690,140 C770,140 770,160 850,160"/>
+            <path d="M690,290 C770,290 770,260 850,260"/>
+            <path d="M690,360 C770,360 770,350 850,350"/>
+            <!-- L3 → L4 (Person → Shareholder/LegalRep) -->
+            <path d="M970,40  C1030,40  1030,40  1090,40"/>
+            <path d="M970,40  C1030,40  1030,90  1090,90"/>
+          </g>
+
+          <!-- Helper macro replaced by repeated <g> per node -->
+          <!-- ── Level 0 ── -->
+          <g class="node-rect" filter="url(#soft-shadow)" data-iri="Thing">
+            <rect x="30" y="270" rx="10" ry="10" width="120" height="40" fill="#1a1430" stroke="#A78BFA" stroke-width="1.2" opacity="0.96"/>
+            <circle cx="46" cy="290" r="3" fill="#A78BFA"/>
+            <text x="58" y="287" font-size="12.5" fill="#f0f3fa" font-weight="600">owl:Thing</text>
+            <text x="58" y="301" font-size="10" fill="#a8b0c2" class="mono">root</text>
+          </g>
+
+          <!-- ── Level 1 (Participant / ResourceItem / Activity / Right) ── -->
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="290" y="70" rx="10" ry="10" width="120" height="40" fill="#1a1430" stroke="#9F7AEA" stroke-width="1.2"/>
+            <circle cx="306" cy="90" r="3" fill="#9F7AEA"/>
+            <text x="318" y="87" font-size="12.5" fill="#f0f3fa" font-weight="600">参与者</text>
+            <text x="318" y="101" font-size="10" fill="#a8b0c2" class="mono">Participant</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="290" y="190" rx="10" ry="10" width="120" height="40" fill="#1a1430" stroke="#9F7AEA" stroke-width="1.2"/>
+            <circle cx="306" cy="210" r="3" fill="#9F7AEA"/>
+            <text x="318" y="207" font-size="12.5" fill="#f0f3fa" font-weight="600">资源项</text>
+            <text x="318" y="221" font-size="10" fill="#a8b0c2" class="mono">ResourceItem</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="290" y="350" rx="10" ry="10" width="120" height="40" fill="#1a1430" stroke="#9F7AEA" stroke-width="1.2"/>
+            <circle cx="306" cy="370" r="3" fill="#9F7AEA"/>
+            <text x="318" y="367" font-size="12.5" fill="#f0f3fa" font-weight="600">活动</text>
+            <text x="318" y="381" font-size="10" fill="#a8b0c2" class="mono">Activity</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="290" y="470" rx="10" ry="10" width="120" height="40" fill="#1a1430" stroke="#9F7AEA" stroke-width="1.2"/>
+            <circle cx="306" cy="490" r="3" fill="#9F7AEA"/>
+            <text x="318" y="487" font-size="12.5" fill="#f0f3fa" font-weight="600">权利</text>
+            <text x="318" y="501" font-size="10" fill="#a8b0c2" class="mono">Right</text>
+          </g>
+
+          <!-- ── Level 2 ── -->
+          <!-- Under Participant (cyan tone) -->
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="20" rx="9" ry="9" width="120" height="38" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.1"/>
+            <circle cx="586" cy="39" r="3" fill="#4DD6FF"/>
+            <text x="598" y="36" font-size="12.5" fill="#f0f3fa" font-weight="600">自然人</text>
+            <text x="598" y="49" font-size="10" fill="#a8b0c2" class="mono">Person</text>
+          </g>
+
+          <!-- Selected: Enterprise → halo + emphasis -->
+          <circle cx="630" cy="89" r="30" fill="rgba(77,214,255,0.18)" class="ring-pulse"/>
+          <g class="node-rect" filter="url(#sel-glow)">
+            <rect x="568" y="68" rx="9" ry="9" width="124" height="42" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.8"/>
+            <circle cx="585" cy="89" r="3.5" fill="#4DD6FF"/>
+            <text x="599" y="86" font-size="13" fill="#fff" font-weight="700">企业</text>
+            <text x="599" y="100" font-size="10" fill="#cae9ff" class="mono">Enterprise</text>
+          </g>
+
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="120" rx="9" ry="9" width="120" height="38" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.1"/>
+            <circle cx="586" cy="139" r="3" fill="#4DD6FF"/>
+            <text x="598" y="136" font-size="12.5" fill="#f0f3fa" font-weight="600">部门</text>
+            <text x="598" y="149" font-size="10" fill="#a8b0c2" class="mono">Department</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="170" rx="9" ry="9" width="120" height="38" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.1"/>
+            <circle cx="586" cy="189" r="3" fill="#4DD6FF"/>
+            <text x="598" y="186" font-size="12.5" fill="#f0f3fa" font-weight="600">团队</text>
+            <text x="598" y="199" font-size="10" fill="#a8b0c2" class="mono">Team</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="220" rx="9" ry="9" width="120" height="38" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.1"/>
+            <circle cx="586" cy="239" r="3" fill="#4DD6FF"/>
+            <text x="598" y="236" font-size="12.5" fill="#f0f3fa" font-weight="600">角色</text>
+            <text x="598" y="249" font-size="10" fill="#a8b0c2" class="mono">Role</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="270" rx="9" ry="9" width="120" height="38" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.1"/>
+            <circle cx="586" cy="289" r="3" fill="#4DD6FF"/>
+            <text x="598" y="286" font-size="12.5" fill="#f0f3fa" font-weight="600">智能体</text>
+            <text x="598" y="299" font-size="10" fill="#a8b0c2" class="mono">Agent</text>
+          </g>
+          <!-- Under ResourceItem (teal) -->
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="340" rx="9" ry="9" width="120" height="38" fill="#0d1f1c" stroke="#34D399" stroke-width="1.1"/>
+            <circle cx="586" cy="359" r="3" fill="#34D399"/>
+            <text x="598" y="356" font-size="12.5" fill="#f0f3fa" font-weight="600">凭证</text>
+            <text x="598" y="369" font-size="10" fill="#a8b0c2" class="mono">AgentCredential</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="390" rx="9" ry="9" width="120" height="38" fill="#0d1f1c" stroke="#34D399" stroke-width="1.1"/>
+            <circle cx="586" cy="409" r="3" fill="#34D399"/>
+            <text x="598" y="406" font-size="12.5" fill="#f0f3fa" font-weight="600">文档</text>
+            <text x="598" y="419" font-size="10" fill="#a8b0c2" class="mono">Document</text>
+          </g>
+          <!-- Under Activity (amber) -->
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="440" rx="9" ry="9" width="120" height="38" fill="#1f1808" stroke="#FBBF24" stroke-width="1.1"/>
+            <circle cx="586" cy="459" r="3" fill="#FBBF24"/>
+            <text x="598" y="456" font-size="12.5" fill="#f0f3fa" font-weight="600">投资</text>
+            <text x="598" y="469" font-size="10" fill="#a8b0c2" class="mono">Investment</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="570" y="490" rx="9" ry="9" width="120" height="38" fill="#1f1808" stroke="#FBBF24" stroke-width="1.1"/>
+            <circle cx="586" cy="509" r="3" fill="#FBBF24"/>
+            <text x="598" y="506" font-size="12.5" fill="#f0f3fa" font-weight="600">许可</text>
+            <text x="598" y="519" font-size="10" fill="#a8b0c2" class="mono">Permission</text>
+          </g>
+
+          <!-- ── Level 3 (greens / pinks) ── -->
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="850" y="20" rx="8" ry="8" width="120" height="38" fill="#0d1f1c" stroke="#34D399" stroke-width="1.1"/>
+            <circle cx="866" cy="39" r="3" fill="#34D399"/>
+            <text x="878" y="36" font-size="12.5" fill="#f0f3fa" font-weight="600">股东</text>
+            <text x="878" y="49" font-size="10" fill="#a8b0c2" class="mono">Shareholder</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="850" y="70" rx="8" ry="8" width="120" height="38" fill="#0d1f1c" stroke="#34D399" stroke-width="1.1"/>
+            <circle cx="866" cy="89" r="3" fill="#34D399"/>
+            <text x="878" y="86" font-size="12.5" fill="#f0f3fa" font-weight="600">法定代表人</text>
+            <text x="878" y="99" font-size="10" fill="#a8b0c2" class="mono">LegalRep</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="850" y="140" rx="8" ry="8" width="120" height="38" fill="#1d1428" stroke="#F472B6" stroke-width="1.1"/>
+            <circle cx="866" cy="159" r="3" fill="#F472B6"/>
+            <text x="878" y="156" font-size="12.5" fill="#f0f3fa" font-weight="600">子公司</text>
+            <text x="878" y="169" font-size="10" fill="#a8b0c2" class="mono">Subsidiary</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="850" y="240" rx="8" ry="8" width="120" height="38" fill="#1d1428" stroke="#F472B6" stroke-width="1.1"/>
+            <circle cx="866" cy="259" r="3" fill="#F472B6"/>
+            <text x="878" y="256" font-size="12.5" fill="#f0f3fa" font-weight="600">子部门</text>
+            <text x="878" y="269" font-size="10" fill="#a8b0c2" class="mono">SubDept</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="850" y="330" rx="8" ry="8" width="120" height="38" fill="#1d1428" stroke="#F472B6" stroke-width="1.1"/>
+            <circle cx="866" cy="349" r="3" fill="#F472B6"/>
+            <text x="878" y="346" font-size="12.5" fill="#f0f3fa" font-weight="600">系统管理员</text>
+            <text x="878" y="359" font-size="10" fill="#a8b0c2" class="mono">SystemAdmin</text>
+          </g>
+
+          <!-- ── Level 4 (deep pink) ── -->
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="1090" y="20" rx="7" ry="7" width="76" height="38" fill="#1d1428" stroke="#F472B6" stroke-width="1"/>
+            <circle cx="1102" cy="39" r="2.5" fill="#F472B6"/>
+            <text x="1110" y="36" font-size="11.5" fill="#f0f3fa" font-weight="600">大股东</text>
+            <text x="1110" y="49" font-size="9.5" fill="#a8b0c2" class="mono">MajorSH</text>
+          </g>
+          <g class="node-rect" filter="url(#soft-shadow)">
+            <rect x="1090" y="70" rx="7" ry="7" width="76" height="38" fill="#1d1428" stroke="#F472B6" stroke-width="1"/>
+            <circle cx="1102" cy="89" r="2.5" fill="#F472B6"/>
+            <text x="1110" y="86" font-size="11.5" fill="#f0f3fa" font-weight="600">受益人</text>
+            <text x="1110" y="99" font-size="9.5" fill="#a8b0c2" class="mono">UltBenef</text>
+          </g>
+        </svg>
+
+        <!-- Legend -->
+        <div class="absolute bottom-4 left-4 px-3 py-2 rounded-lg flex items-center gap-3"
+             style="background:var(--bg-glass); border:1px solid var(--border-faint); backdrop-filter:blur(8px)">
+          <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">DEPTH</span>
+          <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--text-secondary)">
+            <i class="w-2.5 h-2.5 rounded-full" style="background:#A78BFA"></i>L0 顶层
+          </span>
+          <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--text-secondary)">
+            <i class="w-2.5 h-2.5 rounded-full" style="background:#9F7AEA"></i>L1
+          </span>
+          <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--text-secondary)">
+            <i class="w-2.5 h-2.5 rounded-full" style="background:#4DD6FF"></i>L2
+          </span>
+          <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--text-secondary)">
+            <i class="w-2.5 h-2.5 rounded-full" style="background:#34D399"></i>L3
+          </span>
+          <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--text-secondary)">
+            <i class="w-2.5 h-2.5 rounded-full" style="background:#F472B6"></i>L4+
+          </span>
+        </div>
+      </div>
+
+      <!-- ===== RELATIONSHIP GRAPH ===== -->
+      <div id="view-rel" class="absolute inset-0 overflow-hidden hidden">
+        <svg viewBox="0 0 1180 660" class="block mx-auto" style="width:100%; height:100%">
+          <defs>
+            <marker id="arrow-rel" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+              <path d="M0,0 L10,5 L0,10 z" fill="#A78BFA" opacity="0.85"/>
+            </marker>
+            <filter id="rel-shadow" x="-50%" y="-50%" width="200%" height="200%">
+              <feDropShadow dx="0" dy="4" stdDeviation="10" flood-color="#000" flood-opacity="0.45"/>
+            </filter>
+            <radialGradient id="hub-glow">
+              <stop offset="0%"  stop-color="#A78BFA" stop-opacity="0.30"/>
+              <stop offset="100%" stop-color="#A78BFA" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="rel-edge" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%"  stop-color="#A78BFA" stop-opacity="0.55"/>
+              <stop offset="100%" stop-color="#4DD6FF" stop-opacity="0.55"/>
+            </linearGradient>
+          </defs>
+
+          <!-- Hub halo behind Enterprise -->
+          <circle cx="600" cy="330" r="170" fill="url(#hub-glow)"/>
+
+          <!-- Edges (curved bezier between manually positioned hub-spoke layout) -->
+          <g fill="none" stroke="url(#rel-edge)" stroke-width="1.4" marker-end="url(#arrow-rel)">
+            <!-- Enterprise → Person  (hasShareholder, hasLegalRep) -->
+            <path d="M540,310 C440,260 360,220 290,180"/>
+            <path d="M540,330 C440,330 380,330 310,330"/>
+            <!-- Enterprise → Subsidiary (hasSubsidiary) -->
+            <path d="M660,310 C780,260 850,220 920,180"/>
+            <!-- Enterprise → Region (locatedIn) -->
+            <path d="M660,360 C780,420 850,460 920,500"/>
+            <!-- Enterprise → Investment (madeInvestment) -->
+            <path d="M540,360 C440,420 380,460 310,500"/>
+            <!-- Enterprise → Industry (industryClass) -->
+            <path d="M620,280 C620,200 620,160 620,90"/>
+            <!-- Person → Role (assumesRole) -->
+            <path d="M270,200 C270,260 270,300 270,350"/>
+            <!-- Person → Agent (delegatesTo) -->
+            <path d="M250,180 C170,200 130,260 130,340"/>
+            <!-- Subsidiary → Enterprise (subOf) (reverse) -->
+            <path d="M920,200 C880,250 760,290 660,310"/>
+            <!-- Investment → Enterprise (target) -->
+            <path d="M310,520 C440,530 530,440 600,360"/>
+            <!-- Department → Enterprise (belongsTo) -->
+            <path d="M920,560 C780,560 700,460 620,360"/>
+          </g>
+
+          <!-- Edge labels -->
+          <g class="mono" font-size="10" fill="#a8b0c2">
+            <g><rect x="370" y="223" width="92" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="416" y="234" text-anchor="middle">hasShareholder</text></g>
+            <g><rect x="380" y="320" width="76" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="418" y="331" text-anchor="middle">hasLegalRep</text></g>
+            <g><rect x="744" y="223" width="84" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="786" y="234" text-anchor="middle">hasSubsidiary</text></g>
+            <g><rect x="754" y="438" width="68" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="788" y="449" text-anchor="middle">locatedIn</text></g>
+            <g><rect x="364" y="438" width="92" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="410" y="449" text-anchor="middle">madeInvestment</text></g>
+            <g><rect x="586" y="170" width="80" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="626" y="181" text-anchor="middle">industryClass</text></g>
+            <g><rect x="232" y="280" width="80" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="272" y="291" text-anchor="middle">assumesRole</text></g>
+            <g><rect x="124" y="266" width="76" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="162" y="277" text-anchor="middle">delegatesTo</text></g>
+            <g><rect x="800" y="270" width="62" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="831" y="281" text-anchor="middle">subOf</text></g>
+            <g><rect x="824" y="490" width="72" height="16" rx="4" fill="rgba(17,20,31,0.9)" stroke="rgba(255,255,255,0.06)"/><text x="860" y="501" text-anchor="middle">belongsTo</text></g>
+          </g>
+
+          <!-- Nodes (hub + spokes) -->
+          <!-- HUB: Enterprise (large) -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="600" cy="330" r="56" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.6"/>
+            <text x="600" y="326" text-anchor="middle" font-size="14" font-weight="700" fill="#fff">企业</text>
+            <text x="600" y="344" text-anchor="middle" font-size="11" class="mono" fill="#cae9ff">Enterprise</text>
+            <text x="600" y="358" text-anchor="middle" font-size="9.5" class="mono" fill="#7e93a8">deg=8</text>
+          </g>
+          <!-- Person -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="240" cy="180" r="40" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.3"/>
+            <text x="240" y="178" text-anchor="middle" font-size="13" font-weight="600" fill="#fff">自然人</text>
+            <text x="240" y="194" text-anchor="middle" font-size="10.5" class="mono" fill="#cae9ff">Person</text>
+          </g>
+          <!-- Subsidiary -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="960" cy="170" r="36" fill="#1d1428" stroke="#F472B6" stroke-width="1.3"/>
+            <text x="960" y="168" text-anchor="middle" font-size="13" font-weight="600" fill="#fff">子公司</text>
+            <text x="960" y="184" text-anchor="middle" font-size="10" class="mono" fill="#f7c0db">Subsidiary</text>
+          </g>
+          <!-- Region -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="950" cy="510" r="36" fill="#0d1f1c" stroke="#34D399" stroke-width="1.3"/>
+            <text x="950" y="508" text-anchor="middle" font-size="13" font-weight="600" fill="#fff">地区</text>
+            <text x="950" y="524" text-anchor="middle" font-size="10" class="mono" fill="#bfeed5">Region</text>
+          </g>
+          <!-- Investment -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="270" cy="520" r="34" fill="#1f1808" stroke="#FBBF24" stroke-width="1.3"/>
+            <text x="270" y="518" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">投资</text>
+            <text x="270" y="533" text-anchor="middle" font-size="10" class="mono" fill="#fde9b3">Investment</text>
+          </g>
+          <!-- Industry -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="620" cy="80" r="32" fill="#1a1430" stroke="#9F7AEA" stroke-width="1.3"/>
+            <text x="620" y="78" text-anchor="middle" font-size="12.5" font-weight="600" fill="#fff">行业</text>
+            <text x="620" y="93" text-anchor="middle" font-size="10" class="mono" fill="#dccdfe">Industry</text>
+          </g>
+          <!-- Role -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="270" cy="370" r="30" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.2"/>
+            <text x="270" y="368" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">角色</text>
+            <text x="270" y="383" text-anchor="middle" font-size="9.5" class="mono" fill="#cae9ff">Role</text>
+          </g>
+          <!-- Agent -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="100" cy="350" r="30" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.2"/>
+            <text x="100" y="348" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">智能体</text>
+            <text x="100" y="364" text-anchor="middle" font-size="9.5" class="mono" fill="#cae9ff">Agent</text>
+          </g>
+          <!-- Department -->
+          <g filter="url(#rel-shadow)">
+            <circle cx="960" cy="580" r="30" fill="#0e1f29" stroke="#4DD6FF" stroke-width="1.2"/>
+            <text x="960" y="578" text-anchor="middle" font-size="12" font-weight="600" fill="#fff">部门</text>
+            <text x="960" y="594" text-anchor="middle" font-size="9.5" class="mono" fill="#cae9ff">Department</text>
+          </g>
+        </svg>
+
+        <!-- Relationship legend -->
+        <div class="absolute bottom-4 left-4 px-3 py-2 rounded-lg flex items-center gap-3"
+             style="background:var(--bg-glass); border:1px solid var(--border-faint); backdrop-filter:blur(8px)">
+          <span class="mono text-[10px] tracking-widest" style="color:var(--text-tertiary)">RELATION</span>
+          <span class="flex items-center gap-1.5 text-[11px]" style="color:var(--text-secondary)">
+            <span class="w-6 h-px" style="background:linear-gradient(to right,#A78BFA,#4DD6FF)"></span>对象属性
+          </span>
+          <span class="mono text-[10px]" style="color:var(--text-faint)">·</span>
+          <span class="text-[11px]" style="color:var(--text-secondary)">节点大小 ∝ 度数</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ─────────── Right Detail Panel ─────────── -->
+    <aside class="w-[320px] shrink-0 border-l overflow-y-auto"
+           style="border-color:var(--border-faint); background:var(--bg-near)">
+      <div class="px-5 py-4">
+        <div class="mono text-[10px] tracking-widest mb-1" style="color:var(--text-tertiary)">SELECTED · CLASS</div>
+        <h2 class="display text-[20px] font-semibold mb-1" style="color:var(--text-primary)">企业</h2>
+        <div class="flex items-center gap-2 mb-3">
+          <span class="mono text-[11px]" style="color:var(--text-secondary)">Enterprise</span>
+          <span class="chip" style="background:rgba(77,214,255,0.10); color:#4DD6FF">L2 · 受参与者</span>
+        </div>
+        <div class="mono text-[10px] break-all px-2.5 py-1.5 rounded mb-4"
+             style="background:var(--bg-card); border:1px solid var(--border-faint); color:var(--text-faint)">
+          http://lanxiang.com/ore/ontology#Enterprise
+        </div>
+        <p class="text-[12.5px] leading-relaxed mb-5" style="color:var(--text-secondary)">
+          一个具有独立法人资格的工商主体，可作为投资方、被投资方、雇主或资源所有者参与本体推理。
+        </p>
+
+        <!-- Object properties -->
+        <div class="mono text-[10px] tracking-widest mb-2" style="color:var(--text-tertiary)">OBJECT PROPERTIES · 5</div>
+        <div class="space-y-1.5 mb-5">
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#A78BFA">hasShareholder</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">→ Person</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#A78BFA">hasLegalRep</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">→ Person</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#A78BFA">hasSubsidiary</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">→ Subsidiary</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#A78BFA">locatedIn</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">→ Region</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#A78BFA">industryClass</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">→ Industry</span>
+          </div>
+        </div>
+
+        <!-- Data properties -->
+        <div class="mono text-[10px] tracking-widest mb-2" style="color:var(--text-tertiary)">DATA PROPERTIES · 4</div>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#34D399">registeredCapital</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">decimal</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#34D399">establishedDate</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">date</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#34D399">creditCode</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">string</span>
+          </div>
+          <div class="flex items-center justify-between px-2.5 py-1.5 rounded text-[11.5px]"
+               style="background:var(--bg-card); border:1px solid var(--border-faint)">
+            <span class="mono" style="color:#34D399">employeeCount</span>
+            <span class="mono text-[10px]" style="color:var(--text-faint)">integer</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    // Tab switching
+    const buttons = document.querySelectorAll('.tab-btn');
+    const views = {
+      tree: null, // 草稿暂不展示树视图（保留现有实现）
+      inh: document.getElementById('view-inh'),
+      rel: document.getElementById('view-rel'),
+    };
+    buttons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        buttons.forEach(b => {
+          b.classList.remove('tab-active');
+          b.style.color = 'var(--text-tertiary)';
+        });
+        btn.classList.add('tab-active');
+        btn.style.color = '';
+        Object.entries(views).forEach(([k, el]) => {
+          if (!el) return;
+          el.classList.toggle('hidden', k !== tab);
+        });
+        if (tab === 'tree') {
+          alert('草稿仅展示「继承图(LR)」与「关系图」两个新视图；类层次树沿用现有实现。');
+          // 回退到 inh
+          buttons[1].click();
+        }
+      });
+    });
+
+    // Theme toggle
+    function toggleTheme() {
+      const root = document.documentElement;
+      root.dataset.theme = (root.dataset.theme === 'dark') ? 'light' : 'dark';
+    }
+  </script>
+</body>
+</html>

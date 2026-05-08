@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   listOntologyClasses,
   listOntologyProperties,
@@ -8,7 +8,103 @@ import {
   type OntologyProperty,
 } from "@/lib/api";
 
-type Tab = "tree" | "graph";
+// ═══════════════════════════════════════════════════════════════════════════
+// Types & constants
+// ═══════════════════════════════════════════════════════════════════════════
+
+type Tab = "tree" | "inheritance" | "relations";
+
+// 深度色阶：L0 紫 → L1 靛 → L2 青 → L3 翠绿 → L4 琥珀 → L5+ 玫瑰
+const DEPTH_COLORS = ["#A78BFA", "#9F7AEA", "#4DD6FF", "#34D399", "#FBBF24", "#F472B6"];
+
+const NODE_W = 168;
+const NODE_H = 42;
+const COL_W = 220;
+const ROW_H = 56;
+
+interface Viewport { x: number; y: number; k: number }
+interface FNode { iri: string; x: number; y: number; vx: number; vy: number; deg: number; lvl: number }
+interface FEdge { s: number; t: number; labels: string[] }
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Helpers
+// ═══════════════════════════════════════════════════════════════════════════
+
+const depthColor = (lvl: number) =>
+  DEPTH_COLORS[Math.min(Math.max(lvl, 0), DEPTH_COLORS.length - 1)];
+const labelOf = (c: OntologyClass) =>
+  c.label || c.standard_name || c.iri.split(/[/#]/).pop() || c.iri;
+const propLabelOf = (p: OntologyProperty) =>
+  p.label || p.standard_name || p.iri.split(/[/#]/).pop() || p.iri;
+const matches = (c: OntologyClass, q: string) => {
+  const ql = q.trim().toLowerCase();
+  if (!ql) return true;
+  return [c.label, c.standard_name, c.iri].some(
+    (s) => s && s.toLowerCase().includes(ql),
+  );
+};
+const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Pan + zoom hook
+// ═══════════════════════════════════════════════════════════════════════════
+
+function useViewport() {
+  const [vp, setVp] = useState<Viewport>({ x: 0, y: 0, k: 1 });
+  const dragRef = useRef<{ sx: number; sy: number; tx: number; ty: number } | null>(null);
+
+  const onWheel = useCallback((e: React.WheelEvent<SVGSVGElement>) => {
+    const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+    const svg = e.currentTarget;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return;
+    const pt = svg.createSVGPoint();
+    pt.x = e.clientX;
+    pt.y = e.clientY;
+    const wp = pt.matrixTransform(ctm.inverse());
+    setVp((prev) => {
+      const k2 = Math.max(0.25, Math.min(3, prev.k * factor));
+      const wx = (wp.x - prev.x) / prev.k;
+      const wy = (wp.y - prev.y) / prev.k;
+      return { x: wp.x - wx * k2, y: wp.y - wy * k2, k: k2 };
+    });
+  }, []);
+
+  const onMouseDown = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return;
+    const target = e.target as Element;
+    if (target.closest("[data-node='1']")) return; // 不抢节点点击
+    setVp((prev) => {
+      dragRef.current = { sx: e.clientX, sy: e.clientY, tx: prev.x, ty: prev.y };
+      return prev;
+    });
+  }, []);
+
+  const onMouseMove = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    if (!dragRef.current) return;
+    const d = dragRef.current;
+    setVp((prev) => ({ ...prev, x: d.tx + (e.clientX - d.sx), y: d.ty + (e.clientY - d.sy) }));
+  }, []);
+
+  const onMouseUp = useCallback(() => { dragRef.current = null; }, []);
+
+  const reset = useCallback(() => setVp({ x: 0, y: 0, k: 1 }), []);
+  const zoomIn = useCallback(
+    () => setVp((p) => ({ ...p, k: Math.min(3, p.k * 1.2) })), [],
+  );
+  const zoomOut = useCallback(
+    () => setVp((p) => ({ ...p, k: Math.max(0.25, p.k / 1.2) })), [],
+  );
+
+  return {
+    vp, reset, zoomIn, zoomOut,
+    handlers: { onWheel, onMouseDown, onMouseMove, onMouseUp, onMouseLeave: onMouseUp },
+  };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Page
+// ═══════════════════════════════════════════════════════════════════════════
 
 export default function OntologyPage() {
   const [classes, setClasses] = useState<OntologyClass[]>([]);
@@ -16,35 +112,81 @@ export default function OntologyPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<OntologyClass | null>(null);
-  const [tab, setTab] = useState<Tab>("tree");
+  const [tab, setTab] = useState<Tab>("inheritance");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     Promise.all([listOntologyClasses(), listOntologyProperties()])
-      .then(([c, p]) => {
-        setClasses(c.classes);
-        setProperties(p.properties);
-      })
+      .then(([c, p]) => { setClasses(c.classes); setProperties(p.properties); })
       .catch((e) => setError(String(e)))
       .finally(() => setLoading(false));
   }, []);
 
+  const iriToClass = useMemo(
+    () => Object.fromEntries(classes.map((c) => [c.iri, c])),
+    [classes],
+  );
+
+  const childMap = useMemo(() => {
+    const m: Record<string, string[]> = {};
+    for (const c of classes) {
+      for (const p of c.parents) {
+        if (!iriToClass[p]) continue;
+        (m[p] ??= []).push(c.iri);
+      }
+    }
+    return m;
+  }, [classes, iriToClass]);
+
+  const level = useMemo(() => {
+    const lvl: Record<string, number> = {};
+    const roots = classes.filter((c) => c.parents.every((p) => !iriToClass[p]));
+    let frontier = roots.map((r) => r.iri);
+    for (const r of frontier) lvl[r] = 0;
+    let safety = 0;
+    while (frontier.length && safety++ < 64) {
+      const next: string[] = [];
+      for (const iri of frontier) {
+        for (const k of childMap[iri] ?? []) {
+          const want = lvl[iri] + 1;
+          if (lvl[k] === undefined || lvl[k] < want) {
+            lvl[k] = want;
+            next.push(k);
+          }
+        }
+      }
+      frontier = next;
+    }
+    for (const c of classes) if (lvl[c.iri] === undefined) lvl[c.iri] = 0;
+    return lvl;
+  }, [classes, iriToClass, childMap]);
+
+  const objectPropCount = properties.filter((p) => p.kind === "object").length;
+  const dataPropCount = properties.filter((p) => p.kind === "data").length;
+
   const classProps = useMemo(() => {
     if (!selected) return { obj: [] as OntologyProperty[], data: [] as OntologyProperty[] };
-    const obj = properties.filter((p) => p.kind === "object" && p.domains.includes(selected.iri));
-    const data = properties.filter((p) => p.kind === "data" && p.domains.includes(selected.iri));
-    return { obj, data };
+    return {
+      obj: properties.filter((p) => p.kind === "object" && p.domains.includes(selected.iri)),
+      data: properties.filter((p) => p.kind === "data" && p.domains.includes(selected.iri)),
+    };
   }, [selected, properties]);
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full min-h-[60vh]">
-        <span className="text-[13px]" style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-jetbrains), monospace" }}>
+        <span
+          className="text-[13px]"
+          style={{
+            color: "var(--text-tertiary)",
+            fontFamily: "var(--font-jetbrains), monospace",
+          }}
+        >
           加载本体…
         </span>
       </div>
     );
   }
-
   if (error) {
     return (
       <div className="flex items-center justify-center h-full min-h-[60vh]">
@@ -54,56 +196,89 @@ export default function OntologyPage() {
   }
 
   return (
-    <div className="flex flex-col h-full min-h-screen" style={{ background: "var(--bg-void)" }}>
-      {/* Header */}
-      <div
-        className="flex items-center justify-between px-6 py-4 border-b"
-        style={{ borderColor: "var(--border-faint)", background: "var(--bg-side)" }}
-      >
-        <div className="flex items-center gap-4">
-          <span
-            className="text-[11px] tracking-widest uppercase"
-            style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
-          >
-            ONTOLOGY
-          </span>
-          <div className="flex gap-3">
-            <Chip label={`${classes.length} 类`} color="#8B5CF6" />
-            <Chip label={`${properties.filter((p) => p.kind === "object").length} 对象属性`} color="#4DD6FF" />
-            <Chip label={`${properties.filter((p) => p.kind === "data").length} 数据属性`} color="#34D399" />
-          </div>
-        </div>
-        <div className="flex gap-1">
-          <TabBtn active={tab === "tree"} onClick={() => setTab("tree")}>类层次树</TabBtn>
-          <TabBtn active={tab === "graph"} onClick={() => setTab("graph")}>继承图</TabBtn>
-        </div>
-      </div>
-
-      {/* Body */}
-      <div className="flex flex-1 overflow-hidden">
-        {tab === "tree" ? (
+    <div
+      className="flex flex-col h-full min-h-screen"
+      style={{ background: "var(--bg-void)" }}
+    >
+      <Header
+        classCount={classes.length}
+        objectPropCount={objectPropCount}
+        dataPropCount={dataPropCount}
+        tab={tab}
+        onTab={setTab}
+        search={search}
+        onSearch={setSearch}
+      />
+      <div className="flex flex-1 overflow-hidden relative">
+        {tab === "tree" && (
           <>
             <div
               className="w-72 shrink-0 border-r overflow-y-auto py-3"
               style={{ borderColor: "var(--border-faint)", background: "var(--bg-side)" }}
             >
-              <ClassTree classes={classes} selected={selected} onSelect={setSelected} />
+              <ClassTree
+                classes={classes}
+                childMap={childMap}
+                iriToClass={iriToClass}
+                search={search}
+                selected={selected}
+                onSelect={setSelected}
+              />
             </div>
             <div className="flex-1 overflow-y-auto px-8 py-6">
               {selected ? (
-                <ClassDetail cls={selected} obj={classProps.obj} data={classProps.data} />
+                <ClassDetail
+                  cls={selected}
+                  obj={classProps.obj}
+                  data={classProps.data}
+                  level={level[selected.iri] ?? 0}
+                />
               ) : (
-                <div className="flex items-center justify-center h-full min-h-[300px]">
-                  <span className="text-[13px]" style={{ color: "var(--text-faint)" }}>
-                    选择左侧类查看详情
-                  </span>
-                </div>
+                <EmptyHint text="选择左侧类查看详情" />
               )}
             </div>
           </>
-        ) : (
-          <div className="flex-1 overflow-hidden">
-            <InheritanceGraph classes={classes} selected={selected} onSelect={setSelected} />
+        )}
+        {tab === "inheritance" && (
+          <div className="flex-1 relative overflow-hidden">
+            <InheritanceGraph
+              classes={classes}
+              iriToClass={iriToClass}
+              level={level}
+              selected={selected}
+              onSelect={setSelected}
+              search={search}
+            />
+            {selected && (
+              <DetailDrawer
+                cls={selected}
+                obj={classProps.obj}
+                data={classProps.data}
+                level={level[selected.iri] ?? 0}
+                onClose={() => setSelected(null)}
+              />
+            )}
+          </div>
+        )}
+        {tab === "relations" && (
+          <div className="flex-1 relative overflow-hidden">
+            <RelationshipGraph
+              classes={classes}
+              properties={properties}
+              level={level}
+              selected={selected}
+              onSelect={setSelected}
+              search={search}
+            />
+            {selected && (
+              <DetailDrawer
+                cls={selected}
+                obj={classProps.obj}
+                data={classProps.data}
+                level={level[selected.iri] ?? 0}
+                onClose={() => setSelected(null)}
+              />
+            )}
           </div>
         )}
       </div>
@@ -111,37 +286,133 @@ export default function OntologyPage() {
   );
 }
 
-// ─── Class Tree ───────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// Header (top bar)
+// ═══════════════════════════════════════════════════════════════════════════
+
+function Header({
+  classCount, objectPropCount, dataPropCount, tab, onTab, search, onSearch,
+}: {
+  classCount: number;
+  objectPropCount: number;
+  dataPropCount: number;
+  tab: Tab;
+  onTab: (t: Tab) => void;
+  search: string;
+  onSearch: (v: string) => void;
+}) {
+  return (
+    <div
+      className="flex items-center gap-6 px-6 py-3.5 border-b"
+      style={{
+        borderColor: "var(--border-faint)",
+        background: "var(--bg-side)",
+        backdropFilter: "blur(8px)",
+      }}
+    >
+      <span
+        className="text-[10px] tracking-widest uppercase"
+        style={{
+          color: "var(--text-tertiary)",
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      >
+        ONTOLOGY
+      </span>
+      <div className="flex items-center gap-2">
+        <Chip label={`${classCount} 类`} color="#A78BFA" />
+        <Chip label={`${objectPropCount} 对象属性`} color="#4DD6FF" />
+        <Chip label={`${dataPropCount} 数据属性`} color="#34D399" />
+      </div>
+
+      <nav
+        className="ml-auto flex items-center gap-1 p-1 rounded-lg"
+        style={{ background: "var(--bg-card)", border: "1px solid var(--border-faint)" }}
+      >
+        <TabBtn active={tab === "tree"} onClick={() => onTab("tree")}>
+          类层次树
+        </TabBtn>
+        <TabBtn active={tab === "inheritance"} onClick={() => onTab("inheritance")}>
+          继承图 · LR
+        </TabBtn>
+        <TabBtn active={tab === "relations"} onClick={() => onTab("relations")}>
+          关系图
+        </TabBtn>
+      </nav>
+
+      <SearchInput value={search} onChange={onSearch} />
+    </div>
+  );
+}
+
+function SearchInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div
+      className="flex items-center gap-2 px-2.5 py-1.5 rounded-md"
+      style={{
+        background: "var(--bg-card)",
+        border: "1px solid var(--border-faint)",
+        width: 220,
+      }}
+    >
+      <svg
+        width="13" height="13" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="2"
+        style={{ color: "var(--text-faint)", flexShrink: 0 }}
+      >
+        <circle cx="11" cy="11" r="7" />
+        <path d="m21 21-4.3-4.3" />
+      </svg>
+      <input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="过滤类名 / IRI…"
+        className="bg-transparent outline-none text-[12px] w-full"
+        style={{
+          color: "var(--text-primary)",
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      />
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Class Tree (existing logic, polished)
+// ═══════════════════════════════════════════════════════════════════════════
 
 function ClassTree({
-  classes,
-  selected,
-  onSelect,
+  classes, childMap, iriToClass, search, selected, onSelect,
 }: {
   classes: OntologyClass[];
+  childMap: Record<string, string[]>;
+  iriToClass: Record<string, OntologyClass>;
+  search: string;
   selected: OntologyClass | null;
   onSelect: (c: OntologyClass) => void;
 }) {
-  const iriToClass = useMemo(
-    () => Object.fromEntries(classes.map((c) => [c.iri, c])),
-    [classes]
-  );
-
-  const children = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    for (const c of classes) {
-      for (const p of c.parents) {
-        if (!map[p]) map[p] = [];
-        map[p].push(c.iri);
-      }
-    }
-    return map;
-  }, [classes]);
-
   const roots = useMemo(
     () => classes.filter((c) => c.parents.every((p) => !iriToClass[p])),
-    [classes, iriToClass]
+    [classes, iriToClass],
   );
+
+  // 当搜索时，展开所有匹配祖先链
+  const expanded = useMemo(() => {
+    const set = new Set<string>();
+    if (!search.trim()) return set;
+    for (const c of classes) {
+      if (matches(c, search)) {
+        let cur: OntologyClass | undefined = c;
+        const seen = new Set<string>();
+        while (cur && !seen.has(cur.iri)) {
+          seen.add(cur.iri);
+          for (const p of cur.parents) set.add(p);
+          cur = cur.parents.map((p) => iriToClass[p]).find((x) => x);
+        }
+      }
+    }
+    return set;
+  }, [classes, iriToClass, search]);
 
   return (
     <div className="px-2">
@@ -150,10 +421,12 @@ function ClassTree({
           key={r.iri}
           iri={r.iri}
           iriToClass={iriToClass}
-          childMap={children}
+          childMap={childMap}
           selected={selected}
           onSelect={onSelect}
           depth={0}
+          search={search}
+          forceOpen={expanded}
         />
       ))}
     </div>
@@ -161,12 +434,7 @@ function ClassTree({
 }
 
 function TreeNode({
-  iri,
-  iriToClass,
-  childMap,
-  selected,
-  onSelect,
-  depth,
+  iri, iriToClass, childMap, selected, onSelect, depth, search, forceOpen,
 }: {
   iri: string;
   iriToClass: Record<string, OntologyClass>;
@@ -174,15 +442,20 @@ function TreeNode({
   selected: OntologyClass | null;
   onSelect: (c: OntologyClass) => void;
   depth: number;
+  search: string;
+  forceOpen: Set<string>;
 }) {
   const cls = iriToClass[iri];
-  const [open, setOpen] = useState(depth < 2);
+  const initial = depth < 2;
+  const [openLocal, setOpenLocal] = useState(initial);
+  const open = forceOpen.has(iri) || openLocal;
   const kids = childMap[iri] ?? [];
   const isSelected = selected?.iri === iri;
 
   if (!cls) return null;
 
-  const label = cls.label || cls.standard_name || iri.split(/[/#]/).pop() || iri;
+  const label = labelOf(cls);
+  const dim = search.trim() && !matches(cls, search);
 
   return (
     <div>
@@ -191,14 +464,15 @@ function TreeNode({
         style={{
           paddingLeft: `${8 + depth * 14}px`,
           paddingRight: 8,
-          background: isSelected ? "rgba(139,92,246,0.12)" : "transparent",
-          color: isSelected ? "#8B5CF6" : "var(--text-secondary)",
+          background: isSelected ? "rgba(167,139,250,0.12)" : "transparent",
+          color: isSelected ? "#A78BFA" : "var(--text-secondary)",
+          opacity: dim ? 0.32 : 1,
         }}
         onClick={() => onSelect(cls)}
       >
         {kids.length > 0 ? (
           <button
-            onClick={(e) => { e.stopPropagation(); setOpen((o) => !o); }}
+            onClick={(e) => { e.stopPropagation(); setOpenLocal((o) => !o); }}
             className="w-4 h-4 flex items-center justify-center flex-shrink-0 opacity-50 hover:opacity-100"
           >
             <svg width="8" height="8" viewBox="0 0 8 8" fill="currentColor">
@@ -228,24 +502,28 @@ function TreeNode({
             selected={selected}
             onSelect={onSelect}
             depth={depth + 1}
+            search={search}
+            forceOpen={forceOpen}
           />
         ))}
     </div>
   );
 }
 
-// ─── Class Detail ─────────────────────────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+// Class Detail
+// ═══════════════════════════════════════════════════════════════════════════
 
 function ClassDetail({
-  cls,
-  obj,
-  data,
+  cls, obj, data, level,
 }: {
   cls: OntologyClass;
   obj: OntologyProperty[];
   data: OntologyProperty[];
+  level: number;
 }) {
-  const label = cls.label || cls.standard_name || cls.iri.split(/[/#]/).pop() || cls.iri;
+  const label = labelOf(cls);
+  const color = depthColor(level);
 
   return (
     <div className="max-w-2xl">
@@ -253,27 +531,49 @@ function ClassDetail({
         <div className="flex items-baseline gap-3 mb-1">
           <h2
             className="text-[22px] font-semibold"
-            style={{ fontFamily: "var(--font-space-grotesk), sans-serif", color: "var(--text-primary)" }}
+            style={{
+              fontFamily: "var(--font-space-grotesk), sans-serif",
+              color: "var(--text-primary)",
+            }}
           >
             {label}
           </h2>
           {cls.standard_name && cls.label && (
             <span
               className="text-[13px]"
-              style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
+              style={{
+                fontFamily: "var(--font-jetbrains), monospace",
+                color: "var(--text-tertiary)",
+              }}
             >
               {cls.standard_name}
             </span>
           )}
+          <span
+            className="px-2 py-[2px] rounded text-[10px]"
+            style={{
+              background: `${color}1f`,
+              color,
+              fontFamily: "var(--font-jetbrains), monospace",
+            }}
+          >
+            L{level}
+          </span>
         </div>
         <div
           className="text-[11px] break-all mb-3"
-          style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-faint)" }}
+          style={{
+            fontFamily: "var(--font-jetbrains), monospace",
+            color: "var(--text-faint)",
+          }}
         >
           {cls.iri}
         </div>
         {cls.comment && (
-          <p className="text-[13.5px] leading-relaxed" style={{ color: "var(--text-secondary)" }}>
+          <p
+            className="text-[13.5px] leading-relaxed"
+            style={{ color: "var(--text-secondary)" }}
+          >
             {cls.comment}
           </p>
         )}
@@ -283,7 +583,7 @@ function ClassDetail({
         <Section title="父类">
           <div className="flex flex-wrap gap-2">
             {cls.parents.map((p) => (
-              <IriChip key={p} iri={p} color="#8B5CF6" />
+              <IriChip key={p} iri={p} color="#A78BFA" />
             ))}
           </div>
         </Section>
@@ -315,7 +615,7 @@ function ClassDetail({
 }
 
 function PropRow({ prop }: { prop: OntologyProperty }) {
-  const label = prop.label || prop.standard_name || prop.iri.split(/[/#]/).pop() || prop.iri;
+  const label = propLabelOf(prop);
   const color = prop.kind === "object" ? "#4DD6FF" : "#34D399";
 
   return (
@@ -335,11 +635,19 @@ function PropRow({ prop }: { prop: OntologyProperty }) {
       </span>
       <div className="flex-1 min-w-0">
         <div className="flex items-baseline gap-2">
-          <span className="text-[13px] font-medium" style={{ color: "var(--text-primary)" }}>{label}</span>
+          <span
+            className="text-[13px] font-medium"
+            style={{ color: "var(--text-primary)" }}
+          >
+            {label}
+          </span>
           {prop.standard_name && prop.label && (
             <span
               className="text-[11px]"
-              style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-faint)" }}
+              style={{
+                fontFamily: "var(--font-jetbrains), monospace",
+                color: "var(--text-faint)",
+              }}
             >
               {prop.standard_name}
             </span>
@@ -353,7 +661,10 @@ function PropRow({ prop }: { prop: OntologyProperty }) {
           </div>
         )}
         {prop.comment && (
-          <p className="text-[12px] mt-1 leading-snug" style={{ color: "var(--text-tertiary)" }}>
+          <p
+            className="text-[12px] mt-1 leading-snug"
+            style={{ color: "var(--text-tertiary)" }}
+          >
             {prop.comment}
           </p>
         )}
@@ -362,141 +673,911 @@ function PropRow({ prop }: { prop: OntologyProperty }) {
   );
 }
 
-// ─── Inheritance Graph ────────────────────────────────────────────────────────
+function DetailDrawer({
+  cls, obj, data, level, onClose,
+}: {
+  cls: OntologyClass;
+  obj: OntologyProperty[];
+  data: OntologyProperty[];
+  level: number;
+  onClose: () => void;
+}) {
+  return (
+    <aside
+      className="absolute right-0 top-0 bottom-0 w-[340px] overflow-y-auto border-l z-10"
+      style={{
+        borderColor: "var(--border-faint)",
+        background: "var(--bg-side)",
+        backdropFilter: "blur(12px)",
+      }}
+    >
+      <div className="px-5 py-4">
+        <div className="flex items-center justify-between mb-3">
+          <span
+            className="text-[10px] tracking-widest"
+            style={{
+              color: "var(--text-tertiary)",
+              fontFamily: "var(--font-jetbrains), monospace",
+            }}
+          >
+            SELECTED · CLASS
+          </span>
+          <button
+            onClick={onClose}
+            className="w-6 h-6 grid place-items-center rounded text-[16px] hover:opacity-100 opacity-60"
+            style={{ color: "var(--text-tertiary)" }}
+            title="关闭"
+          >
+            ×
+          </button>
+        </div>
+        <ClassDetail cls={cls} obj={obj} data={data} level={level} />
+      </div>
+    </aside>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Inheritance Graph (Left → Right)
+// ═══════════════════════════════════════════════════════════════════════════
 
 function InheritanceGraph({
-  classes,
-  selected,
-  onSelect,
+  classes, iriToClass, level, selected, onSelect, search,
 }: {
   classes: OntologyClass[];
+  iriToClass: Record<string, OntologyClass>;
+  level: Record<string, number>;
   selected: OntologyClass | null;
   onSelect: (c: OntologyClass) => void;
+  search: string;
 }) {
-  const iriToClass = useMemo(
-    () => Object.fromEntries(classes.map((c) => [c.iri, c])),
-    [classes]
+  const { positions, layoutW, layoutH } = useMemo(
+    () => computeLRLayout(classes, iriToClass, level),
+    [classes, iriToClass, level],
+  );
+  const { vp, reset, zoomIn, zoomOut, handlers } = useViewport();
+  const [hovered, setHovered] = useState<string | null>(null);
+
+  const isMatched = useCallback(
+    (iri: string) => {
+      const c = iriToClass[iri];
+      return c ? matches(c, search) : false;
+    },
+    [iriToClass, search],
   );
 
-  const childMap = useMemo(() => {
-    const map: Record<string, string[]> = {};
-    for (const c of classes) {
-      for (const p of c.parents) {
-        if (!map[p]) map[p] = [];
-        map[p].push(c.iri);
+  const isNodeDim = useCallback(
+    (iri: string) => {
+      if (search.trim() && !isMatched(iri)) return true;
+      if (hovered && hovered !== iri) {
+        const hCls = iriToClass[hovered];
+        const cur = iriToClass[iri];
+        if (!hCls || !cur) return false;
+        const isParent = cur.parents.includes(hovered);
+        const isChild = hCls.parents.includes(iri);
+        return !isParent && !isChild;
       }
-    }
-    return map;
-  }, [classes]);
-
-  const roots = useMemo(
-    () => classes.filter((c) => c.parents.every((p) => !iriToClass[p])),
-    [classes, iriToClass]
+      return false;
+    },
+    [hovered, search, isMatched, iriToClass],
   );
 
-  const positions = useMemo(() => {
-    const pos: Record<string, { x: number; y: number; level: number }> = {};
-    const levelNodes: Record<number, string[]> = {};
+  const isEdgeDim = useCallback(
+    (parentIri: string, childIri: string) => {
+      if (hovered && hovered !== parentIri && hovered !== childIri) return true;
+      if (search.trim() && !isMatched(parentIri) && !isMatched(childIri)) return true;
+      return false;
+    },
+    [hovered, search, isMatched],
+  );
 
-    function assignLevel(iri: string, level: number) {
-      if (pos[iri]) return;
-      pos[iri] = { x: 0, y: level * 80, level };
-      if (!levelNodes[level]) levelNodes[level] = [];
-      levelNodes[level].push(iri);
-      for (const kid of childMap[iri] ?? []) assignLevel(kid, level + 1);
-    }
-
-    for (const r of roots) assignLevel(r.iri, 0);
-
-    // Assign x within each level
-    for (const [lvl, iris] of Object.entries(levelNodes)) {
-      const count = iris.length;
-      iris.forEach((iri, i) => {
-        pos[iri].x = (i - (count - 1) / 2) * 150;
-      });
-      void lvl;
-    }
-
-    return pos;
-  }, [classes, roots, childMap]);
-
-  const allX = Object.values(positions).map((p) => p.x);
-  const allY = Object.values(positions).map((p) => p.y);
-  const minX = Math.min(...allX, 0);
-  const maxX = Math.max(...allX, 0);
-  const maxY = Math.max(...allY, 0);
-  const W = maxX - minX + 200;
-  const H = maxY + 120;
-  const offsetX = -minX + 80;
+  if (classes.length === 0) {
+    return <EmptyHint text="本体中暂无类" />;
+  }
 
   return (
-    <div className="w-full h-full overflow-auto p-4" style={{ background: "var(--bg-void)" }}>
-      <svg width={Math.max(W, 800)} height={H} style={{ display: "block", margin: "0 auto" }}>
+    <div className="absolute inset-0 canvas-grid canvas-halo">
+      <svg
+        viewBox={`0 0 ${Math.max(layoutW, 1200)} ${Math.max(layoutH, 600)}`}
+        preserveAspectRatio="xMidYMid meet"
+        className="block w-full h-full"
+        style={{ cursor: "grab", userSelect: "none" }}
+        {...handlers}
+      >
         <defs>
-          <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
-            <path d="M0,0 L0,6 L8,3 z" fill="rgba(139,92,246,0.4)" />
+          <linearGradient id="lr-edge" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#4DD6FF" stopOpacity="0.55" />
+          </linearGradient>
+          <marker
+            id="arrow-lr"
+            viewBox="0 0 10 10"
+            refX="9" refY="5"
+            markerWidth="6" markerHeight="6"
+            orient="auto"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill="#4DD6FF" opacity="0.7" />
           </marker>
+          <filter id="lr-shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="3" stdDeviation="6" floodColor="#000" floodOpacity="0.32" />
+          </filter>
         </defs>
 
-        {classes.map((c) =>
-          c.parents.map((p) => {
-            const from = positions[p];
-            const to = positions[c.iri];
-            if (!from || !to) return null;
+        <g transform={`translate(${vp.x}, ${vp.y}) scale(${vp.k})`}>
+          {/* Edges */}
+          {classes.map((c) =>
+            c.parents.map((p) => {
+              const pp = positions[p];
+              const cp = positions[c.iri];
+              if (!pp || !cp) return null;
+              return (
+                <path
+                  key={`${p}->${c.iri}`}
+                  d={lrBezier(pp, cp)}
+                  fill="none"
+                  stroke="url(#lr-edge)"
+                  strokeWidth={1.4}
+                  markerEnd="url(#arrow-lr)"
+                  opacity={isEdgeDim(p, c.iri) ? 0.12 : 1}
+                  style={{ transition: "opacity 200ms" }}
+                />
+              );
+            }),
+          )}
+
+          {/* Nodes */}
+          {classes.map((c) => {
+            const pos = positions[c.iri];
+            if (!pos) return null;
             return (
-              <line
-                key={`${p}-${c.iri}`}
-                x1={from.x + offsetX}
-                y1={from.y + 26}
-                x2={to.x + offsetX}
-                y2={to.y}
-                stroke="rgba(139,92,246,0.20)"
-                strokeWidth={1.5}
-                markerEnd="url(#arrow)"
+              <NodeRect
+                key={c.iri}
+                cls={c}
+                x={pos.x}
+                y={pos.y}
+                lvl={level[c.iri] ?? 0}
+                selected={selected?.iri === c.iri}
+                dimmed={isNodeDim(c.iri)}
+                onSelect={onSelect}
+                onHover={setHovered}
               />
             );
-          })
-        )}
-
-        {classes.map((c) => {
-          const pos = positions[c.iri];
-          if (!pos) return null;
-          const label = c.label || c.standard_name || c.iri.split(/[/#]/).pop() || "";
-          const isSelected = selected?.iri === c.iri;
-          const cx = pos.x + offsetX;
-          const cy = pos.y;
-
-          return (
-            <g key={c.iri} onClick={() => onSelect(c)} style={{ cursor: "pointer" }}>
-              <rect
-                x={cx - 58}
-                y={cy}
-                width={116}
-                height={26}
-                rx={6}
-                fill={isSelected ? "rgba(139,92,246,0.22)" : "rgba(127,127,127,0.06)"}
-                stroke={isSelected ? "#8B5CF6" : "rgba(139,92,246,0.18)"}
-                strokeWidth={isSelected ? 1.5 : 1}
-              />
-              <text
-                x={cx}
-                y={cy + 17}
-                textAnchor="middle"
-                fontSize={11}
-                fill={isSelected ? "#8B5CF6" : "var(--text-secondary)"}
-                fontFamily="var(--font-jetbrains), monospace"
-              >
-                {label.length > 11 ? label.slice(0, 10) + "…" : label}
-              </text>
-            </g>
-          );
-        })}
+          })}
+        </g>
       </svg>
+
+      <Toolbar onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={reset} k={vp.k} />
+      <DepthLegend />
     </div>
   );
 }
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
+function NodeRect({
+  cls, x, y, lvl, selected, dimmed, onSelect, onHover,
+}: {
+  cls: OntologyClass;
+  x: number; y: number; lvl: number;
+  selected: boolean;
+  dimmed: boolean;
+  onSelect: (c: OntologyClass) => void;
+  onHover: (iri: string | null) => void;
+}) {
+  const color = depthColor(lvl);
+  const label = labelOf(cls);
+  const sub = cls.label && cls.standard_name
+    ? cls.standard_name
+    : cls.iri.split(/[/#]/).pop() || "";
+
+  return (
+    <g
+      data-node="1"
+      transform={`translate(${x}, ${y})`}
+      style={{
+        cursor: "pointer",
+        opacity: dimmed ? 0.18 : 1,
+        transition: "opacity 200ms",
+      }}
+      onClick={(e) => { e.stopPropagation(); onSelect(cls); }}
+      onMouseEnter={() => onHover(cls.iri)}
+      onMouseLeave={() => onHover(null)}
+    >
+      {selected && (
+        <rect
+          x={-5} y={-5}
+          width={NODE_W + 10} height={NODE_H + 10}
+          rx={11} ry={11}
+          style={{ fill: `${color}22`, stroke: color, strokeWidth: 1.5 }}
+        >
+          <animate
+            attributeName="opacity"
+            values="0.85;0.25;0.85"
+            dur="2.4s"
+            repeatCount="indefinite"
+          />
+        </rect>
+      )}
+      <rect
+        x={0} y={0}
+        width={NODE_W} height={NODE_H}
+        rx={9} ry={9}
+        filter="url(#lr-shadow)"
+        style={{
+          fill: "var(--bg-card)",
+          stroke: color,
+          strokeWidth: selected ? 1.8 : 1.1,
+        }}
+      />
+      <circle cx={14} cy={NODE_H / 2} r={3.2} style={{ fill: color }} pointerEvents="none" />
+      <text
+        x={26} y={NODE_H / 2 - 3}
+        pointerEvents="none"
+        style={{ fill: "var(--text-primary)", fontSize: 12.5, fontWeight: 600 }}
+      >
+        {truncate(label, 17)}
+      </text>
+      <text
+        x={26} y={NODE_H / 2 + 11}
+        pointerEvents="none"
+        style={{
+          fill: "var(--text-tertiary)",
+          fontSize: 10,
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      >
+        {truncate(sub, 19)}
+      </text>
+    </g>
+  );
+}
+
+function computeLRLayout(
+  classes: OntologyClass[],
+  iriToClass: Record<string, OntologyClass>,
+  level: Record<string, number>,
+): {
+  positions: Record<string, { x: number; y: number; lvl: number }>;
+  layoutW: number;
+  layoutH: number;
+} {
+  const byLevel: Record<number, string[]> = {};
+  for (const c of classes) {
+    const lvl = level[c.iri] ?? 0;
+    (byLevel[lvl] ??= []).push(c.iri);
+  }
+  const sortedLevels = Object.keys(byLevel).map(Number).sort((a, b) => a - b);
+  const maxColCount = Math.max(...sortedLevels.map((l) => byLevel[l].length), 1);
+  const layoutH = Math.max(maxColCount * ROW_H + 80, 600);
+  const layoutW = (sortedLevels.length || 1) * COL_W + 80;
+
+  const positions: Record<string, { x: number; y: number; lvl: number }> = {};
+
+  for (const lvl of sortedLevels) {
+    const iris = byLevel[lvl];
+    if (lvl > 0) {
+      iris.sort((a, b) => avgParentY(a, iriToClass, positions) - avgParentY(b, iriToClass, positions));
+    } else {
+      // 根层按 label 字典序，结果稳定
+      iris.sort((a, b) => labelOf(iriToClass[a]).localeCompare(labelOf(iriToClass[b])));
+    }
+    const count = iris.length;
+    const pad = 40;
+    iris.forEach((iri, i) => {
+      const slot = pad + (i + 0.5) * ((layoutH - pad * 2) / count);
+      positions[iri] = {
+        x: lvl * COL_W + 40,
+        y: slot - NODE_H / 2,
+        lvl,
+      };
+    });
+  }
+  return { positions, layoutW, layoutH };
+}
+
+function avgParentY(
+  iri: string,
+  iriToClass: Record<string, OntologyClass>,
+  positions: Record<string, { y: number }>,
+): number {
+  const cls = iriToClass[iri];
+  if (!cls) return 0;
+  const ys: number[] = [];
+  for (const p of cls.parents) {
+    const pos = positions[p];
+    if (pos) ys.push(pos.y);
+  }
+  if (!ys.length) return 0;
+  return ys.reduce((a, b) => a + b, 0) / ys.length;
+}
+
+function lrBezier(
+  p: { x: number; y: number },
+  c: { x: number; y: number },
+): string {
+  const x1 = p.x + NODE_W;
+  const y1 = p.y + NODE_H / 2;
+  const x2 = c.x;
+  const y2 = c.y + NODE_H / 2;
+  const cp = Math.max(20, (x2 - x1) * 0.5);
+  return `M ${x1},${y1} C ${x1 + cp},${y1} ${x2 - cp},${y2} ${x2},${y2}`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Relationship Graph (force-directed)
+// ═══════════════════════════════════════════════════════════════════════════
+
+function RelationshipGraph({
+  classes, properties, level, selected, onSelect, search,
+}: {
+  classes: OntologyClass[];
+  properties: OntologyProperty[];
+  level: Record<string, number>;
+  selected: OntologyClass | null;
+  onSelect: (c: OntologyClass) => void;
+  search: string;
+}) {
+  const iriToClass = useMemo(
+    () => Object.fromEntries(classes.map((c) => [c.iri, c])),
+    [classes],
+  );
+
+  const { nodes, edges, adjacency, bounds } = useMemo(
+    () => buildRelationGraph(classes, properties, level),
+    [classes, properties, level],
+  );
+
+  const { vp, reset, zoomIn, zoomOut, handlers } = useViewport();
+  const [hovered, setHovered] = useState<number | null>(null);
+
+  const W = Math.max(bounds.width + 240, 1200);
+  const H = Math.max(bounds.height + 240, 720);
+  const offX = -bounds.minX + 120;
+  const offY = -bounds.minY + 120;
+
+  const isMatched = (iri: string) => {
+    const c = iriToClass[iri];
+    return c ? matches(c, search) : false;
+  };
+  const isNodeDim = (idx: number) => {
+    if (search.trim() && !isMatched(nodes[idx].iri)) return true;
+    if (hovered !== null && hovered !== idx && !adjacency[hovered].has(idx)) return true;
+    return false;
+  };
+  const isEdgeDim = (e: FEdge) => {
+    if (hovered !== null && e.s !== hovered && e.t !== hovered) return true;
+    if (search.trim() && !isMatched(nodes[e.s].iri) && !isMatched(nodes[e.t].iri)) return true;
+    return false;
+  };
+
+  if (edges.length === 0) {
+    return <EmptyHint text="本体中暂无对象属性，无法生成关系图" />;
+  }
+
+  const topDeg = topDegreeNodes(nodes, 3);
+
+  return (
+    <div className="absolute inset-0 canvas-grid canvas-halo">
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        preserveAspectRatio="xMidYMid meet"
+        className="block w-full h-full"
+        style={{ cursor: "grab", userSelect: "none" }}
+        {...handlers}
+      >
+        <defs>
+          <linearGradient id="rel-edge" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.55" />
+            <stop offset="100%" stopColor="#4DD6FF" stopOpacity="0.55" />
+          </linearGradient>
+          <marker
+            id="arrow-rel"
+            viewBox="0 0 10 10"
+            refX="9" refY="5"
+            markerWidth="7" markerHeight="7"
+            orient="auto"
+          >
+            <path d="M0,0 L10,5 L0,10 z" fill="#A78BFA" opacity="0.85" />
+          </marker>
+          <filter id="rel-shadow" x="-50%" y="-50%" width="200%" height="200%">
+            <feDropShadow dx="0" dy="4" stdDeviation="10" floodColor="#000" floodOpacity="0.45" />
+          </filter>
+          <radialGradient id="hub-glow">
+            <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.30" />
+            <stop offset="100%" stopColor="#A78BFA" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+
+        <g transform={`translate(${vp.x}, ${vp.y}) scale(${vp.k})`}>
+          {/* Hub halos */}
+          {topDeg.map((idx) => {
+            const n = nodes[idx];
+            const cx = n.x + offX, cy = n.y + offY;
+            const r = nodeRadius(n) * 2.2;
+            return (
+              <circle
+                key={`halo-${idx}`}
+                cx={cx} cy={cy} r={r}
+                fill="url(#hub-glow)"
+                pointerEvents="none"
+              />
+            );
+          })}
+
+          {/* Edges */}
+          {edges.map((e, i) => (
+            <RelEdge
+              key={`e${i}`}
+              edge={e}
+              nodes={nodes}
+              offX={offX}
+              offY={offY}
+              dimmed={isEdgeDim(e)}
+            />
+          ))}
+
+          {/* Nodes */}
+          {nodes.map((n, i) => (
+            <RelNode
+              key={n.iri}
+              node={n}
+              idx={i}
+              cx={n.x + offX}
+              cy={n.y + offY}
+              cls={iriToClass[n.iri]}
+              selected={selected?.iri === n.iri}
+              dimmed={isNodeDim(i)}
+              onSelect={onSelect}
+              onHover={setHovered}
+            />
+          ))}
+        </g>
+      </svg>
+
+      <Toolbar onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={reset} k={vp.k} />
+      <RelationLegend />
+    </div>
+  );
+}
+
+function RelEdge({
+  edge, nodes, offX, offY, dimmed,
+}: {
+  edge: FEdge;
+  nodes: FNode[];
+  offX: number; offY: number;
+  dimmed: boolean;
+}) {
+  const a = nodes[edge.s];
+  const b = nodes[edge.t];
+  const ar = nodeRadius(a);
+  const br = nodeRadius(b);
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.sqrt(dx * dx + dy * dy) || 1;
+  const ux = dx / len, uy = dy / len;
+  const sx = a.x + ux * ar;
+  const sy = a.y + uy * ar;
+  const ex = b.x - ux * (br + 6);
+  const ey = b.y - uy * (br + 6);
+  const px = -uy, py = ux;
+  const offset = 18;
+  const mx = (sx + ex) / 2 + px * offset;
+  const my = (sy + ey) / 2 + py * offset;
+  const labelText =
+    edge.labels[0] + (edge.labels.length > 1 ? ` +${edge.labels.length - 1}` : "");
+  // 估算 label box 宽度（中文字符 12 / 英文 7）
+  const charW = (s: string) =>
+    [...s].reduce((sum, ch) => sum + (/[一-龥]/.test(ch) ? 11 : 6.5), 0);
+  const boxW = charW(labelText) + 14;
+
+  return (
+    <g
+      pointerEvents="none"
+      opacity={dimmed ? 0.12 : 1}
+      style={{ transition: "opacity 200ms" }}
+    >
+      <path
+        d={`M ${sx + offX},${sy + offY} Q ${mx + offX},${my + offY} ${ex + offX},${ey + offY}`}
+        fill="none"
+        stroke="url(#rel-edge)"
+        strokeWidth={1.4}
+        markerEnd="url(#arrow-rel)"
+      />
+      <g transform={`translate(${mx + offX}, ${my + offY})`}>
+        <rect
+          x={-boxW / 2} y={-9}
+          width={boxW} height={18}
+          rx={5} ry={5}
+          style={{
+            fill: "var(--bg-card)",
+            stroke: "var(--border-faint)",
+            strokeWidth: 1,
+          }}
+        />
+        <text
+          x={0} y={3.5}
+          textAnchor="middle"
+          style={{
+            fill: "var(--text-secondary)",
+            fontSize: 10,
+            fontFamily: "var(--font-jetbrains), monospace",
+          }}
+        >
+          {labelText}
+        </text>
+      </g>
+    </g>
+  );
+}
+
+function RelNode({
+  node, idx, cx, cy, cls, selected, dimmed, onSelect, onHover,
+}: {
+  node: FNode;
+  idx: number;
+  cx: number; cy: number;
+  cls: OntologyClass | undefined;
+  selected: boolean;
+  dimmed: boolean;
+  onSelect: (c: OntologyClass) => void;
+  onHover: (i: number | null) => void;
+}) {
+  const r = nodeRadius(node);
+  const color = depthColor(node.lvl);
+  const label = cls ? labelOf(cls) : "?";
+  const sub = cls && cls.standard_name && cls.label
+    ? cls.standard_name
+    : cls?.iri.split(/[/#]/).pop() || "";
+
+  return (
+    <g
+      data-node="1"
+      style={{ cursor: "pointer", opacity: dimmed ? 0.2 : 1, transition: "opacity 200ms" }}
+      onClick={(e) => { e.stopPropagation(); if (cls) onSelect(cls); }}
+      onMouseEnter={() => onHover(idx)}
+      onMouseLeave={() => onHover(null)}
+    >
+      {selected && (
+        <circle
+          cx={cx} cy={cy} r={r + 8}
+          style={{ fill: `${color}22`, stroke: color, strokeWidth: 1.5 }}
+        >
+          <animate
+            attributeName="opacity"
+            values="0.85;0.25;0.85"
+            dur="2.4s"
+            repeatCount="indefinite"
+          />
+        </circle>
+      )}
+      <circle
+        cx={cx} cy={cy} r={r}
+        filter="url(#rel-shadow)"
+        style={{
+          fill: "var(--bg-card)",
+          stroke: color,
+          strokeWidth: selected ? 1.8 : 1.3,
+        }}
+      />
+      <text
+        x={cx} y={cy + 4}
+        textAnchor="middle"
+        pointerEvents="none"
+        style={{
+          fill: color,
+          fontSize: r > 32 ? 12 : 10.5,
+          fontWeight: 700,
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      >
+        {node.deg}
+      </text>
+      <text
+        x={cx} y={cy + r + 16}
+        textAnchor="middle"
+        pointerEvents="none"
+        style={{ fill: "var(--text-primary)", fontSize: 12, fontWeight: 600 }}
+      >
+        {truncate(label, 10)}
+      </text>
+      {sub && sub !== label && (
+        <text
+          x={cx} y={cy + r + 30}
+          textAnchor="middle"
+          pointerEvents="none"
+          style={{
+            fill: "var(--text-tertiary)",
+            fontSize: 10,
+            fontFamily: "var(--font-jetbrains), monospace",
+          }}
+        >
+          {truncate(sub, 14)}
+        </text>
+      )}
+    </g>
+  );
+}
+
+function nodeRadius(n: FNode): number {
+  return Math.max(22, Math.min(46, 22 + Math.sqrt(n.deg) * 4));
+}
+
+function topDegreeNodes(nodes: FNode[], k: number): number[] {
+  return nodes
+    .map((n, i) => ({ i, d: n.deg }))
+    .sort((a, b) => b.d - a.d)
+    .slice(0, k)
+    .filter((x) => x.d > 0)
+    .map((x) => x.i);
+}
+
+function buildRelationGraph(
+  classes: OntologyClass[],
+  properties: OntologyProperty[],
+  level: Record<string, number>,
+): {
+  nodes: FNode[];
+  edges: FEdge[];
+  adjacency: Set<number>[];
+  bounds: { minX: number; maxX: number; minY: number; maxY: number; width: number; height: number };
+} {
+  const indexOf = new Map<string, number>();
+  classes.forEach((c, i) => indexOf.set(c.iri, i));
+
+  // Merge same-pair edges into one with multiple labels
+  const merged = new Map<string, FEdge>();
+  for (const p of properties) {
+    if (p.kind !== "object") continue;
+    const lbl = propLabelOf(p);
+    for (const d of p.domains) {
+      const si = indexOf.get(d);
+      if (si === undefined) continue;
+      for (const r of p.ranges) {
+        const ti = indexOf.get(r);
+        if (ti === undefined) continue;
+        const key = `${si}->${ti}`;
+        const cur = merged.get(key);
+        if (cur) cur.labels.push(lbl);
+        else merged.set(key, { s: si, t: ti, labels: [lbl] });
+      }
+    }
+  }
+  const edges = [...merged.values()];
+
+  // Initialize node degree
+  const deg = new Array(classes.length).fill(0);
+  for (const e of edges) {
+    deg[e.s]++;
+    deg[e.t]++;
+  }
+
+  const nodes: FNode[] = classes.map((c, i) => ({
+    iri: c.iri,
+    x: 0, y: 0, vx: 0, vy: 0,
+    deg: deg[i],
+    lvl: level[c.iri] ?? 0,
+  }));
+
+  // Initial circular placement (deterministic)
+  const r0 = 280;
+  nodes.forEach((n, i) => {
+    const a = (i / Math.max(nodes.length, 1)) * Math.PI * 2;
+    n.x = Math.cos(a) * r0;
+    n.y = Math.sin(a) * r0;
+  });
+
+  simulate(nodes, edges, 320);
+
+  // Compute bounds for canvas sizing
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const n of nodes) {
+    if (n.x < minX) minX = n.x;
+    if (n.x > maxX) maxX = n.x;
+    if (n.y < minY) minY = n.y;
+    if (n.y > maxY) maxY = n.y;
+  }
+  if (!isFinite(minX)) { minX = 0; maxX = 0; minY = 0; maxY = 0; }
+
+  const adjacency: Set<number>[] = nodes.map(() => new Set<number>());
+  for (const e of edges) {
+    adjacency[e.s].add(e.t);
+    adjacency[e.t].add(e.s);
+  }
+
+  return {
+    nodes, edges, adjacency,
+    bounds: { minX, maxX, minY, maxY, width: maxX - minX, height: maxY - minY },
+  };
+}
+
+// 力导向布局：Coulomb 排斥 + edge spring + 弱重力 + 退火
+function simulate(nodes: FNode[], edges: FEdge[], iters: number): void {
+  const REPEL = 9000;
+  const SPRING = 0.04;
+  const SPRING_LEN = 200;
+  const DAMP = 0.86;
+  const GRAVITY = 0.0025;
+
+  for (let iter = 0; iter < iters; iter++) {
+    const cool = 1 - (iter / iters) * 0.55;
+
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d2 = dx * dx + dy * dy + 0.01;
+        const d = Math.sqrt(d2);
+        const f = (REPEL / d2) * cool;
+        const fx = (dx / d) * f;
+        const fy = (dy / d) * f;
+        a.vx -= fx; a.vy -= fy;
+        b.vx += fx; b.vy += fy;
+      }
+    }
+
+    for (const e of edges) {
+      const a = nodes[e.s], b = nodes[e.t];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+      const f = (d - SPRING_LEN) * SPRING;
+      const fx = (dx / d) * f;
+      const fy = (dy / d) * f;
+      a.vx += fx; a.vy += fy;
+      b.vx -= fx; b.vy -= fy;
+    }
+
+    for (const n of nodes) {
+      n.vx += -n.x * GRAVITY;
+      n.vy += -n.y * GRAVITY;
+      n.vx *= DAMP; n.vy *= DAMP;
+      n.x += n.vx; n.y += n.vy;
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// Toolbar / Legends / shared chips
+// ═══════════════════════════════════════════════════════════════════════════
+
+function Toolbar({
+  onZoomIn, onZoomOut, onReset, k,
+}: {
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onReset: () => void;
+  k: number;
+}) {
+  return (
+    <div
+      className="absolute top-4 right-4 flex items-center gap-1 px-1.5 py-1.5 rounded-lg z-10"
+      style={{
+        background: "var(--bg-glass)",
+        border: "1px solid var(--border-faint)",
+        backdropFilter: "blur(8px)",
+      }}
+    >
+      <ToolBtn onClick={onZoomOut} title="缩小">−</ToolBtn>
+      <button
+        onClick={onReset}
+        className="px-2 h-7 rounded text-[10px] hover:opacity-100 opacity-85 transition-opacity"
+        style={{
+          background: "var(--bg-card)",
+          color: "var(--text-tertiary)",
+          fontFamily: "var(--font-jetbrains), monospace",
+          minWidth: 44,
+        }}
+        title="重置"
+      >
+        {Math.round(k * 100)}%
+      </button>
+      <ToolBtn onClick={onZoomIn} title="放大">+</ToolBtn>
+    </div>
+  );
+}
+
+function ToolBtn({
+  onClick, children, title,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+  title: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      className="w-7 h-7 grid place-items-center rounded text-[14px] hover:opacity-100 opacity-85 transition-opacity"
+      style={{ background: "var(--bg-card)", color: "var(--text-tertiary)" }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function DepthLegend() {
+  return (
+    <div
+      className="absolute bottom-4 left-4 flex items-center gap-3 px-3 py-2 rounded-lg z-10"
+      style={{
+        background: "var(--bg-glass)",
+        border: "1px solid var(--border-faint)",
+        backdropFilter: "blur(8px)",
+      }}
+    >
+      <span
+        className="text-[10px] tracking-widest"
+        style={{
+          color: "var(--text-tertiary)",
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      >
+        DEPTH
+      </span>
+      {DEPTH_COLORS.map((c, i) => (
+        <span
+          key={i}
+          className="flex items-center gap-1.5 text-[11px]"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          <i className="w-2.5 h-2.5 rounded-full" style={{ background: c }} />
+          L{i}
+          {i === DEPTH_COLORS.length - 1 ? "+" : ""}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+function RelationLegend() {
+  return (
+    <div
+      className="absolute bottom-4 left-4 flex items-center gap-3 px-3 py-2 rounded-lg z-10"
+      style={{
+        background: "var(--bg-glass)",
+        border: "1px solid var(--border-faint)",
+        backdropFilter: "blur(8px)",
+      }}
+    >
+      <span
+        className="text-[10px] tracking-widest"
+        style={{
+          color: "var(--text-tertiary)",
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      >
+        RELATION
+      </span>
+      <span
+        className="flex items-center gap-1.5 text-[11px]"
+        style={{ color: "var(--text-secondary)" }}
+      >
+        <span
+          className="inline-block w-6 h-px"
+          style={{ background: "linear-gradient(to right,#A78BFA,#4DD6FF)" }}
+        />
+        对象属性
+      </span>
+      <span style={{ color: "var(--text-faint)" }}>·</span>
+      <span className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
+        节点大小 ∝ 度数
+      </span>
+    </div>
+  );
+}
+
+function Chip({ label, color }: { label: string; color: string }) {
+  return (
+    <span
+      className="px-2 py-[3px] rounded text-[11px]"
+      style={{
+        fontFamily: "var(--font-jetbrains), monospace",
+        background: `${color}1f`,
+        color,
+      }}
+    >
+      {label}
+    </span>
+  );
+}
 
 function IriChip({ iri, color, small }: { iri: string; color: string; small?: boolean }) {
   const local = iri.split(/[/#]/).pop() || iri;
@@ -515,27 +1596,15 @@ function IriChip({ iri, color, small }: { iri: string; color: string; small?: bo
   );
 }
 
-function Chip({ label, color }: { label: string; color: string }) {
-  return (
-    <span
-      className="px-2 py-[3px] rounded text-[11px]"
-      style={{
-        fontFamily: "var(--font-jetbrains), monospace",
-        background: `${color}14`,
-        color,
-      }}
-    >
-      {label}
-    </span>
-  );
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="mb-6">
       <div
         className="text-[10px] tracking-widest uppercase mb-3"
-        style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
+        style={{
+          fontFamily: "var(--font-jetbrains), monospace",
+          color: "var(--text-tertiary)",
+        }}
       >
         {title}
       </div>
@@ -544,19 +1613,37 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   );
 }
 
-function TabBtn({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+function TabBtn({
+  active, onClick, children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
   return (
     <button
       onClick={onClick}
       className="px-3 py-[6px] rounded text-[12px] transition-colors"
       style={{
-        background: active ? "rgba(139,92,246,0.15)" : "transparent",
-        color: active ? "#8B5CF6" : "var(--text-tertiary)",
-        border: active ? "1px solid rgba(139,92,246,0.30)" : "1px solid transparent",
+        background: active ? "rgba(167,139,250,0.16)" : "transparent",
+        color: active ? "#A78BFA" : "var(--text-tertiary)",
+        border: active
+          ? "1px solid rgba(167,139,250,0.32)"
+          : "1px solid transparent",
         fontFamily: "var(--font-jetbrains), monospace",
       }}
     >
       {children}
     </button>
+  );
+}
+
+function EmptyHint({ text }: { text: string }) {
+  return (
+    <div className="flex items-center justify-center h-full min-h-[300px]">
+      <span className="text-[13px]" style={{ color: "var(--text-faint)" }}>
+        {text}
+      </span>
+    </div>
   );
 }
