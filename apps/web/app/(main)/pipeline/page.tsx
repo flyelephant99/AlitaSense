@@ -309,7 +309,7 @@ function TopologyView({ topology }: { topology: TopologyResponse }) {
                       color: "var(--text-tertiary)",
                       border: "1px dashed var(--border-base)",
                     }}
-                    title={`点击 → AI 推断该类的映射 · ${c.iri}`}
+                    title={`点击 → AI 智能推荐该类的映射 · ${c.iri}`}
                   >
                     <span>{c.standard_name || c.label}</span>
                     <span className="opacity-50">🤖</span>

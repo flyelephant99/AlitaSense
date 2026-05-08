@@ -365,8 +365,8 @@ function Header({
 
 function Stepper({ phase, onGo }: { phase: Phase; onGo: (p: Phase) => void }) {
   const items = [
-    { n: 1, title: "数据源", subtitle: "SOURCE" },
-    { n: 2, title: "AI 推断", subtitle: "ALIGN" },
+    { n: 1, title: "数据源查看", subtitle: "SOURCE" },
+    { n: 2, title: "AI 智能推荐", subtitle: "ALIGN" },
     { n: 3, title: "编辑落盘", subtitle: "AUTHOR" },
   ];
   return (
@@ -757,7 +757,7 @@ function Phase2Align({
   draftSubject: string;
   onSubjectChange: (s: string) => void;
 }) {
-  if (aligning) return <FullPageHint text="🤖 AI 推断中…（启发式预筛 + 评分）" />;
+  if (aligning) return <FullPageHint text="🤖 AI 智能推荐中…（启发式预筛 + 评分）" />;
   if (!result) return <FullPageHint text="未拿到推断结果" />;
 
   const candidates: ClassCandidate[] = result.suggested_class
@@ -792,7 +792,7 @@ function Phase2Align({
             <span className="text-[18px]">🤖</span>
             <div>
               <div className="text-[12.5px]" style={{ color: "var(--text-primary)" }}>
-                启发式 AI 推断完成 · v1
+                启发式 AI 智能推荐完成 · v1
               </div>
               <div
                 className="text-[10.5px] mt-0.5"
@@ -1485,7 +1485,7 @@ function BottomBar({
             boxShadow: "0 4px 16px rgba(139,92,246,0.32)",
           }}
         >
-          {phase === 1 ? "🤖 AI 推断映射" : "进入编辑器 →"}
+          {phase === 1 ? "🤖 AI 智能推荐映射" : "进入编辑器 →"}
         </button>
       ) : (
         <button
