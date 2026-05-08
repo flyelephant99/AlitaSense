@@ -291,6 +291,10 @@ def parse_obda(text: str) -> tuple[dict[str, str], list[ParsedMapping]]:
 # ─── Caching layer ───────────────────────────────────────────────────────────
 
 
+# 进程级缓存：解析结果按文件 mtime 失效。
+# 编辑 mapping.obda 后无需重启 agent；下一次访问 /pipeline/* 自动重新解析。
+# 注意：Ontop 侧不会自动重载，仍需 `docker compose restart ontop` 才能让
+# SPARQL 改写用上新 mapping —— 见 spec §12.4 末注。
 _cache: dict[str, Any] = {}
 
 
@@ -318,14 +322,17 @@ def _obda_path() -> Path:
 
 
 def _load_mappings() -> tuple[dict[str, str], list[ParsedMapping]]:
-    if "obda" in _cache:
-        return _cache["obda"]
     path = _obda_path()
     if not path.exists():
         return {}, []
+    mtime = path.stat().st_mtime
+    cached = _cache.get("obda")
+    if cached is not None and _cache.get("mtime") == mtime:
+        return cached
     text = path.read_text(encoding="utf-8")
     result = parse_obda(text)
     _cache["obda"] = result
+    _cache["mtime"] = mtime
     return result
 
 
