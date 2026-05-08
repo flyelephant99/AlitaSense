@@ -45,6 +45,15 @@ const matches = (c: OntologyClass, q: string) => {
 };
 const truncate = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + "…" : s);
 
+// 关系图过滤：把"是…的子类"这类伪对象属性（实质上是 rdfs:subClassOf）排除
+// —— 它们已经在继承图中显式呈现，关系图保留只会污染视觉
+const isInheritanceLikeProp = (p: OntologyProperty): boolean => {
+  const iri = p.iri.toLowerCase();
+  if (/(subclassof|subtypeof|isa\b|is_a\b)/.test(iri.split(/[/#]/).pop() || "")) return true;
+  const txt = `${p.label || ""} ${p.standard_name || ""}`;
+  return /子类|子类型|subclass|sub class|isa\b/i.test(txt);
+};
+
 // ═══════════════════════════════════════════════════════════════════════════
 // Pan + zoom hook
 // ═══════════════════════════════════════════════════════════════════════════
@@ -528,19 +537,20 @@ function ClassDetail({
   return (
     <div className="max-w-2xl">
       <div className="mb-6">
-        <div className="flex items-baseline gap-3 mb-1">
-          <h2
-            className="text-[22px] font-semibold"
-            style={{
-              fontFamily: "var(--font-space-grotesk), sans-serif",
-              color: "var(--text-primary)",
-            }}
-          >
-            {label}
-          </h2>
+        <h2
+          className="text-[22px] font-semibold leading-tight mb-2"
+          style={{
+            fontFamily: "var(--font-space-grotesk), sans-serif",
+            color: "var(--text-primary)",
+            wordBreak: "keep-all",
+          }}
+        >
+          {label}
+        </h2>
+        <div className="flex items-center gap-2 flex-wrap mb-2">
           {cls.standard_name && cls.label && (
             <span
-              className="text-[13px]"
+              className="text-[12.5px] break-all"
               style={{
                 fontFamily: "var(--font-jetbrains), monospace",
                 color: "var(--text-tertiary)",
@@ -550,7 +560,7 @@ function ClassDetail({
             </span>
           )}
           <span
-            className="px-2 py-[2px] rounded text-[10px]"
+            className="px-2 py-[2px] rounded text-[10px] flex-shrink-0"
             style={{
               background: `${color}1f`,
               color,
@@ -1037,15 +1047,24 @@ function RelationshipGraph({
     const c = iriToClass[iri];
     return c ? matches(c, search) : false;
   };
+  const selectedIdx = useMemo(
+    () => (selected ? nodes.findIndex((n) => n.iri === selected.iri) : -1),
+    [selected, nodes],
+  );
+  const focusIdx = hovered !== null ? hovered : selectedIdx >= 0 ? selectedIdx : null;
+  const hasFocus = focusIdx !== null;
+
   const isNodeDim = (idx: number) => {
     if (search.trim() && !isMatched(nodes[idx].iri)) return true;
-    if (hovered !== null && hovered !== idx && !adjacency[hovered].has(idx)) return true;
+    if (hasFocus && idx !== focusIdx && !adjacency[focusIdx!].has(idx)) return true;
     return false;
   };
-  const isEdgeDim = (e: FEdge) => {
-    if (hovered !== null && e.s !== hovered && e.t !== hovered) return true;
-    if (search.trim() && !isMatched(nodes[e.s].iri) && !isMatched(nodes[e.t].iri)) return true;
-    return false;
+  // Edge state: focused（焦点边，full + label）/ idle（无焦点，半透明无 label）/ dim（被淡化）
+  const edgeState = (e: FEdge): "focused" | "idle" | "dim" => {
+    if (search.trim() && !isMatched(nodes[e.s].iri) && !isMatched(nodes[e.t].iri)) return "dim";
+    if (!hasFocus) return "idle";
+    if (e.s === focusIdx || e.t === focusIdx) return "focused";
+    return "dim";
   };
 
   if (edges.length === 0) {
@@ -1102,17 +1121,34 @@ function RelationshipGraph({
             );
           })}
 
-          {/* Edges */}
-          {edges.map((e, i) => (
-            <RelEdge
-              key={`e${i}`}
-              edge={e}
-              nodes={nodes}
-              offX={offX}
-              offY={offY}
-              dimmed={isEdgeDim(e)}
-            />
-          ))}
+          {/* Edges：先画 idle/dim 层，再画 focused 层确保焦点边压在最上 */}
+          {edges.map((e, i) => {
+            const st = edgeState(e);
+            if (st === "focused") return null;
+            return (
+              <RelEdge
+                key={`e${i}`}
+                edge={e}
+                nodes={nodes}
+                offX={offX}
+                offY={offY}
+                state={st}
+              />
+            );
+          })}
+          {edges.map((e, i) => {
+            if (edgeState(e) !== "focused") return null;
+            return (
+              <RelEdge
+                key={`ef${i}`}
+                edge={e}
+                nodes={nodes}
+                offX={offX}
+                offY={offY}
+                state="focused"
+              />
+            );
+          })}
 
           {/* Nodes */}
           {nodes.map((n, i) => (
@@ -1139,12 +1175,12 @@ function RelationshipGraph({
 }
 
 function RelEdge({
-  edge, nodes, offX, offY, dimmed,
+  edge, nodes, offX, offY, state,
 }: {
   edge: FEdge;
   nodes: FNode[];
   offX: number; offY: number;
-  dimmed: boolean;
+  state: "focused" | "idle" | "dim";
 }) {
   const a = nodes[edge.s];
   const b = nodes[edge.t];
@@ -1162,49 +1198,60 @@ function RelEdge({
   const offset = 18;
   const mx = (sx + ex) / 2 + px * offset;
   const my = (sy + ey) / 2 + py * offset;
-  const labelText =
-    edge.labels[0] + (edge.labels.length > 1 ? ` +${edge.labels.length - 1}` : "");
-  // 估算 label box 宽度（中文字符 12 / 英文 7）
+
+  const showLabel = state === "focused";
+  const opacity = state === "focused" ? 1 : state === "idle" ? 0.32 : 0.06;
+  const strokeW = state === "focused" ? 1.8 : 1.2;
+
+  // 估算 label box 宽度（中文字符 11 / 英文 6.5）
   const charW = (s: string) =>
     [...s].reduce((sum, ch) => sum + (/[一-龥]/.test(ch) ? 11 : 6.5), 0);
-  const boxW = charW(labelText) + 14;
 
   return (
     <g
       pointerEvents="none"
-      opacity={dimmed ? 0.12 : 1}
-      style={{ transition: "opacity 200ms" }}
+      opacity={opacity}
+      style={{ transition: "opacity 220ms" }}
     >
       <path
         d={`M ${sx + offX},${sy + offY} Q ${mx + offX},${my + offY} ${ex + offX},${ey + offY}`}
         fill="none"
         stroke="url(#rel-edge)"
-        strokeWidth={1.4}
+        strokeWidth={strokeW}
         markerEnd="url(#arrow-rel)"
       />
-      <g transform={`translate(${mx + offX}, ${my + offY})`}>
-        <rect
-          x={-boxW / 2} y={-9}
-          width={boxW} height={18}
-          rx={5} ry={5}
-          style={{
-            fill: "var(--bg-card)",
-            stroke: "var(--border-faint)",
-            strokeWidth: 1,
-          }}
-        />
-        <text
-          x={0} y={3.5}
-          textAnchor="middle"
-          style={{
-            fill: "var(--text-secondary)",
-            fontSize: 10,
-            fontFamily: "var(--font-jetbrains), monospace",
-          }}
-        >
-          {labelText}
-        </text>
-      </g>
+      {showLabel && edge.labels.map((lbl, i) => {
+        const text = lbl + (i === 0 && edge.labels.length > 1 ? "" : "");
+        const boxW = charW(text) + 14;
+        // 多 label 时纵向堆叠
+        const dy2 = (i - (edge.labels.length - 1) / 2) * 22;
+        return (
+          <g key={i} transform={`translate(${mx + offX}, ${my + offY + dy2})`}>
+            <rect
+              x={-boxW / 2} y={-9}
+              width={boxW} height={18}
+              rx={5} ry={5}
+              style={{
+                fill: "var(--bg-card)",
+                stroke: "rgba(167,139,250,0.40)",
+                strokeWidth: 1,
+                filter: "drop-shadow(0 2px 6px rgba(0,0,0,0.45))",
+              }}
+            />
+            <text
+              x={0} y={3.5}
+              textAnchor="middle"
+              style={{
+                fill: "var(--text-primary)",
+                fontSize: 10.5,
+                fontFamily: "var(--font-jetbrains), monospace",
+              }}
+            >
+              {text}
+            </text>
+          </g>
+        );
+      })}
     </g>
   );
 }
@@ -1327,6 +1374,7 @@ function buildRelationGraph(
   const merged = new Map<string, FEdge>();
   for (const p of properties) {
     if (p.kind !== "object") continue;
+    if (isInheritanceLikeProp(p)) continue; // 继承类边在继承图中渲染，关系图剔除
     const lbl = propLabelOf(p);
     for (const d of p.domains) {
       const si = indexOf.get(d);
@@ -1357,15 +1405,15 @@ function buildRelationGraph(
     lvl: level[c.iri] ?? 0,
   }));
 
-  // Initial circular placement (deterministic)
-  const r0 = 280;
+  // Initial circular placement (deterministic) —— 半径随节点数自适应，避免一开始挤一团
+  const r0 = Math.max(320, Math.sqrt(nodes.length) * 95);
   nodes.forEach((n, i) => {
     const a = (i / Math.max(nodes.length, 1)) * Math.PI * 2;
     n.x = Math.cos(a) * r0;
     n.y = Math.sin(a) * r0;
   });
 
-  simulate(nodes, edges, 320);
+  simulate(nodes, edges, 360);
 
   // Compute bounds for canvas sizing
   let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
@@ -1389,17 +1437,19 @@ function buildRelationGraph(
   };
 }
 
-// 力导向布局：Coulomb 排斥 + edge spring + 弱重力 + 退火
+// 力导向布局：Coulomb 排斥 + edge spring + 弱重力 + 退火 + 碰撞避让
 function simulate(nodes: FNode[], edges: FEdge[], iters: number): void {
-  const REPEL = 9000;
-  const SPRING = 0.04;
-  const SPRING_LEN = 200;
+  const REPEL = 22000;       // 加强排斥（原 9000）：稀释中心团块
+  const SPRING = 0.035;
+  const SPRING_LEN = 280;    // 加大理想边长（原 200）
   const DAMP = 0.86;
-  const GRAVITY = 0.0025;
+  const GRAVITY = 0.0016;    // 弱化重力（原 0.0025）：避免被拉回中心
+  const COLLIDE_PAD = 18;    // 节点之间最小间隙（除半径外）
 
   for (let iter = 0; iter < iters; iter++) {
     const cool = 1 - (iter / iters) * 0.55;
 
+    // 1) 全对斥力
     for (let i = 0; i < nodes.length; i++) {
       for (let j = i + 1; j < nodes.length; j++) {
         const a = nodes[i], b = nodes[j];
@@ -1414,6 +1464,7 @@ function simulate(nodes: FNode[], edges: FEdge[], iters: number): void {
       }
     }
 
+    // 2) 边弹簧
     for (const e of edges) {
       const a = nodes[e.s], b = nodes[e.t];
       const dx = b.x - a.x, dy = b.y - a.y;
@@ -1425,11 +1476,28 @@ function simulate(nodes: FNode[], edges: FEdge[], iters: number): void {
       b.vx -= fx; b.vy -= fy;
     }
 
+    // 3) 重力 + 速度积分
     for (const n of nodes) {
       n.vx += -n.x * GRAVITY;
       n.vy += -n.y * GRAVITY;
       n.vx *= DAMP; n.vy *= DAMP;
       n.x += n.vx; n.y += n.vy;
+    }
+
+    // 4) 碰撞避让（位置约束，确保节点圆不重叠）
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i], b = nodes[j];
+        const minD = nodeRadius(a) + nodeRadius(b) + COLLIDE_PAD;
+        const dx = b.x - a.x, dy = b.y - a.y;
+        const d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+        if (d < minD) {
+          const half = (minD - d) * 0.5;
+          const ux = dx / d, uy = dy / d;
+          a.x -= ux * half; a.y -= uy * half;
+          b.x += ux * half; b.y += uy * half;
+        }
+      }
     }
   }
 }
@@ -1559,6 +1627,16 @@ function RelationLegend() {
       <span style={{ color: "var(--text-faint)" }}>·</span>
       <span className="text-[11px]" style={{ color: "var(--text-secondary)" }}>
         节点大小 ∝ 度数
+      </span>
+      <span style={{ color: "var(--text-faint)" }}>·</span>
+      <span
+        className="text-[11px]"
+        style={{
+          color: "var(--text-tertiary)",
+          fontFamily: "var(--font-jetbrains), monospace",
+        }}
+      >
+        悬停节点 → 显示属性名
       </span>
     </div>
   );
