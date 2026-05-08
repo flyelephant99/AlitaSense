@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import {
   getPipelineTopology,
   getTriplesMap,
@@ -21,7 +23,12 @@ type Tab = "topology" | "workbench";
 // ═══════════════════════════════════════════════════════════════════════════
 
 export default function PipelinePage() {
-  const [tab, setTab] = useState<Tab>("topology");
+  const params = useSearchParams();
+  const initialTab = (params.get("tab") === "workbench" ? "workbench" : "topology") as Tab;
+  const initialSelect = params.get("select");
+  const justSaved = params.get("saved") === "1";
+
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [topology, setTopology] = useState<TopologyResponse | null>(null);
   const [groups, setGroups] = useState<TriplesMapsGroup[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -47,9 +54,12 @@ export default function PipelinePage() {
 
   return (
     <div
-      className="flex flex-col flex-1 min-h-0"
+      className="flex flex-col flex-1 min-h-0 relative"
       style={{ background: "var(--bg-void)" }}
     >
+      {justSaved && (
+        <SavedToast id={initialSelect} />
+      )}
       <Header
         topology={topology}
         groupsTotal={groups.reduce((acc, g) => acc + g.count, 0)}
@@ -63,8 +73,41 @@ export default function PipelinePage() {
           <TopologyView topology={topology} />
         )}
         {tab === "workbench" && (
-          <WorkbenchView groups={groups} search={search} />
+          <WorkbenchView groups={groups} search={search} initialSelect={initialSelect} />
         )}
+      </div>
+    </div>
+  );
+}
+
+function SavedToast({ id }: { id: string | null }) {
+  const [show, setShow] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setShow(false), 5000);
+    return () => clearTimeout(t);
+  }, []);
+  if (!show) return null;
+  return (
+    <div
+      className="absolute top-3 left-1/2 -translate-x-1/2 z-30 px-4 py-2.5 rounded-lg flex items-center gap-3"
+      style={{
+        background: "linear-gradient(135deg,rgba(52,211,153,0.18),rgba(167,139,250,0.18))",
+        border: "1px solid rgba(52,211,153,0.32)",
+        backdropFilter: "blur(8px)",
+        boxShadow: "0 4px 24px rgba(52,211,153,0.22)",
+      }}
+    >
+      <span className="text-[14px]">✓</span>
+      <div>
+        <div className="text-[12.5px]" style={{ color: "var(--text-primary)" }}>
+          映射已保存{id ? <> · <span className="mono" style={{ fontFamily: "var(--font-jetbrains), monospace", color: "#A78BFA" }}>{id}</span></> : null}
+        </div>
+        <div
+          className="text-[10.5px] mt-0.5"
+          style={{ color: "var(--text-tertiary)", fontFamily: "var(--font-jetbrains), monospace" }}
+        >
+          重启 Ontop 后 SPARQL 改写生效 · docker compose restart ontop
+        </div>
       </div>
     </div>
   );
@@ -119,6 +162,18 @@ function Header({
       </nav>
 
       <SearchInput value={search} onChange={onSearch} />
+
+      <Link
+        href="/pipeline/new"
+        className="px-3.5 py-[7px] rounded text-[12.5px] font-semibold transition-transform hover:scale-105 flex items-center gap-1.5"
+        style={{
+          background: "linear-gradient(135deg,#4DD6FF 0%,#A78BFA 100%)",
+          color: "#fff",
+          boxShadow: "0 4px 14px rgba(139,92,246,0.30)",
+        }}
+      >
+        <span>+</span>新建映射
+      </Link>
     </div>
   );
 }
@@ -244,19 +299,21 @@ function TopologyView({ topology }: { topology: TopologyResponse }) {
             >
               <div className="flex flex-wrap gap-2">
                 {coverage.unmapped_classes.slice(0, 32).map((c) => (
-                  <span
+                  <Link
                     key={c.iri}
-                    className="px-2.5 py-1 rounded-md text-[11.5px]"
+                    href={`/pipeline/new?target_class=${encodeURIComponent(c.iri)}`}
+                    className="px-2.5 py-1 rounded-md text-[11.5px] flex items-center gap-1.5 transition-colors hover:scale-105"
                     style={{
                       fontFamily: "var(--font-jetbrains), monospace",
                       background: "rgba(127,127,127,0.06)",
                       color: "var(--text-tertiary)",
                       border: "1px dashed var(--border-base)",
                     }}
-                    title={c.iri}
+                    title={`点击 → AI 推断该类的映射 · ${c.iri}`}
                   >
-                    {c.standard_name || c.label}
-                  </span>
+                    <span>{c.standard_name || c.label}</span>
+                    <span className="opacity-50">🤖</span>
+                  </Link>
                 ))}
                 {coverage.unmapped_classes.length > 32 && (
                   <span
@@ -613,12 +670,21 @@ function DerivedViewsCard({ derivedViews }: { derivedViews: { name: string }[] }
 // Workbench View
 // ═══════════════════════════════════════════════════════════════════════════
 
-function WorkbenchView({ groups, search }: { groups: TriplesMapsGroup[]; search: string }) {
+function WorkbenchView({
+  groups, search, initialSelect,
+}: {
+  groups: TriplesMapsGroup[];
+  search: string;
+  initialSelect?: string | null;
+}) {
   const allMappings = useMemo(
     () => groups.flatMap((g) => g.mappings),
     [groups],
   );
-  const [selected, setSelected] = useState<string | null>(allMappings[0]?.id ?? null);
+  const initial = (initialSelect && allMappings.some((m) => m.id === initialSelect))
+    ? initialSelect
+    : (allMappings[0]?.id ?? null);
+  const [selected, setSelected] = useState<string | null>(initial);
   const [detail, setDetail] = useState<TriplesMapDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
@@ -839,6 +905,18 @@ function MappingDetail({ detail }: { detail: TriplesMapDetail }) {
             SELECTED · TRIPLES MAP
           </span>
           <KindChip kind={detail.kind} />
+          <Link
+            href={`/pipeline/new?edit=${encodeURIComponent(detail.id)}`}
+            className="ml-auto px-3 py-[5px] rounded text-[11.5px] flex items-center gap-1.5 transition-colors"
+            style={{
+              background: "rgba(167,139,250,0.10)",
+              color: "#A78BFA",
+              border: "1px solid rgba(167,139,250,0.30)",
+              fontFamily: "var(--font-jetbrains), monospace",
+            }}
+          >
+            <span>✎</span> 编辑
+          </Link>
         </div>
         <h2
           className="text-[26px] font-semibold mb-3 leading-tight"

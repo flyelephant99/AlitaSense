@@ -68,7 +68,8 @@ services:
       - ./tests:/app/tests:ro
       - ./apps/agent/users.yaml:/app/users.yaml:ro
       - ./apps/agent/sources.yaml:/app/sources.yaml
-      - ./apps/ontop/mapping.obda:/app/ontop/mapping.obda:ro
+      - ./apps/ontop/mapping.obda:/app/ontop/mapping.obda
+      - ./apps/ontop/backups:/app/ontop/backups
     healthcheck:
       test: ["CMD-SHELL", "python -c 'import httpx; httpx.get(\"http://localhost:8000/health\", timeout=2)' || exit 1"]
       interval: 10s

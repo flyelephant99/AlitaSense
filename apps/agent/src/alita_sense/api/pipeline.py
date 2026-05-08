@@ -12,9 +12,10 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import aiomysql
 from fastapi import APIRouter, HTTPException, Request
@@ -775,4 +776,699 @@ async def get_triples_map(mapping_id: str) -> TriplesMapDetail:
         unmapped_columns=unmapped_columns,
         table_meta=table_meta_dto,
         sample_row=sample_row,
+    )
+
+
+# ═════════════════════════════════════════════════════════════════════════════
+# M5b · 映射创作工作流 · 后端支撑
+# ═════════════════════════════════════════════════════════════════════════════
+
+
+# ─── Schema endpoint（数据源 schema 探查） ────────────────────────────────────
+
+
+class SchemaColumn(BaseModel):
+    name: str
+    type: str
+    comment: str
+    nullable: bool
+
+
+class SchemaTable(BaseModel):
+    name: str
+    comment: str
+    rows: int
+    column_count: int
+    columns: list[SchemaColumn]
+    primary_key: str | None       # 启发式推断：UNIQUE NOT NULL / id / rid
+    is_mapped: bool                # 表是否被任何 TriplesMap 引用
+    mapping_count: int             # 被多少条 mapping 引用
+
+
+class SourceSchemaResponse(BaseModel):
+    source_id: str
+    tables: list[SchemaTable]
+    total_tables: int
+    mapped_tables: int
+
+
+def _guess_primary_key(cols: list[SchemaColumn]) -> str | None:
+    """启发式：UNIQUE 候选优先 id/rid/<name>_id。"""
+    candidates = [c for c in cols if not c.nullable]
+    if not candidates:
+        return cols[0].name if cols else None
+    # 优先名为 id / rid / <table>_id
+    for c in candidates:
+        if c.name.lower() in {"id", "rid", "uid", "uuid"}:
+            return c.name
+    for c in candidates:
+        if c.name.lower().endswith("_id"):
+            return c.name
+    return candidates[0].name
+
+
+@router.get("/sources/{source_id}/schema", response_model=SourceSchemaResponse)
+async def get_source_schema(source_id: str) -> SourceSchemaResponse:
+    """v1: source_id 仅作回显；实际从全局 pool 拉（默认源）。"""
+    pool = await _try_pool()
+    if pool is None:
+        raise HTTPException(503, "Database not available")
+
+    db = os.environ.get("MYSQL_DB", "lanxiang")
+    _, mappings = _load_mappings()
+
+    # mapping count per table
+    map_counts: dict[str, int] = {}
+    for m in mappings:
+        if m.source_table:
+            map_counts[m.source_table] = map_counts.get(m.source_table, 0) + 1
+
+    # 拉所有表
+    async with pool.acquire() as conn:
+        async with conn.cursor(aiomysql.DictCursor) as cur:
+            await cur.execute(
+                "SELECT TABLE_NAME, TABLE_ROWS, TABLE_COMMENT FROM INFORMATION_SCHEMA.TABLES "
+                "WHERE TABLE_SCHEMA = %s ORDER BY TABLE_NAME",
+                (db,),
+            )
+            tables_raw = await cur.fetchall()
+
+            # 拉所有列（一次性 join，避免 N+1）
+            await cur.execute(
+                "SELECT TABLE_NAME, COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT, IS_NULLABLE, ORDINAL_POSITION "
+                "FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = %s "
+                "ORDER BY TABLE_NAME, ORDINAL_POSITION",
+                (db,),
+            )
+            cols_raw = await cur.fetchall()
+
+    cols_by_table: dict[str, list[SchemaColumn]] = {}
+    for r in cols_raw:
+        cols_by_table.setdefault(r["TABLE_NAME"], []).append(SchemaColumn(
+            name=r["COLUMN_NAME"],
+            type=(r["DATA_TYPE"] or "").upper(),
+            comment=r["COLUMN_COMMENT"] or "",
+            nullable=r["IS_NULLABLE"] == "YES",
+        ))
+
+    tables: list[SchemaTable] = []
+    for r in tables_raw:
+        tname = r["TABLE_NAME"]
+        if tname.startswith("v_"):
+            continue  # 视图独立处理（暂不参与 schema 列表）
+        cols = cols_by_table.get(tname, [])
+        cnt = map_counts.get(tname, 0)
+        tables.append(SchemaTable(
+            name=tname,
+            comment=r["TABLE_COMMENT"] or "",
+            rows=int(r["TABLE_ROWS"] or 0),
+            column_count=len(cols),
+            columns=cols,
+            primary_key=_guess_primary_key(cols),
+            is_mapped=cnt > 0,
+            mapping_count=cnt,
+        ))
+
+    return SourceSchemaResponse(
+        source_id=source_id,
+        tables=tables,
+        total_tables=len(tables),
+        mapped_tables=sum(1 for t in tables if t.is_mapped),
+    )
+
+
+# ─── Heuristic alignment（启发式 AI 推断映射） ────────────────────────────────
+
+
+class AlignRequest(BaseModel):
+    source_id: str
+    table: str
+    target_class_iri: str | None = None  # 用户可强制指定目标类
+
+
+class POSuggestion(BaseModel):
+    column: str
+    column_type: str
+    column_comment: str
+    sample_value: str | None
+    predicate_iri: str
+    predicate_local: str
+    kind: str                # 'data' | 'object'
+    datatype: str | None     # for data
+    target_class: str | None # for object（local 名）
+    target_template: str | None
+    confidence: float
+    reasoning: str
+
+
+class ClassCandidate(BaseModel):
+    iri: str
+    local: str
+    label: str
+    comment: str
+    confidence: float
+    reasoning: str
+
+
+class ReverseLink(BaseModel):
+    from_class_iri: str
+    from_class_local: str
+    predicate_local: str
+    to_class_iri: str
+    to_class_local: str
+    fk_column: str
+    confidence: float
+    reasoning: str
+
+
+class AlignResponse(BaseModel):
+    source_id: str
+    table: str
+    table_comment: str
+    suggested_class: ClassCandidate | None
+    alternative_classes: list[ClassCandidate]
+    subject_template: str
+    subject_column: str | None
+    po_suggestions: list[POSuggestion]
+    rejected_columns: list[dict[str, str]]
+    reverse_links: list[ReverseLink]
+    sample_row: dict[str, str | None]
+
+
+_TYPE_TO_XSD = {
+    "VARCHAR": "xsd:string", "CHAR": "xsd:string", "TEXT": "xsd:string",
+    "LONGTEXT": "xsd:string", "MEDIUMTEXT": "xsd:string", "TINYTEXT": "xsd:string",
+    "INT": "xsd:integer", "BIGINT": "xsd:integer", "TINYINT": "xsd:integer",
+    "SMALLINT": "xsd:integer", "MEDIUMINT": "xsd:integer",
+    "DECIMAL": "xsd:decimal", "FLOAT": "xsd:decimal", "DOUBLE": "xsd:decimal",
+    "NUMERIC": "xsd:decimal",
+    "DATE": "xsd:date",
+    "DATETIME": "xsd:dateTime", "TIMESTAMP": "xsd:dateTime",
+    "TIME": "xsd:time",
+}
+
+
+def _sql_type_to_xsd(sql_type: str) -> str:
+    return _TYPE_TO_XSD.get((sql_type or "").upper().split("(")[0], "xsd:string")
+
+
+def _string_sim(a: str, b: str) -> float:
+    """0-1 相似度。简化版：归一化 + token 重合 + 子串包含 加权。"""
+    import difflib
+    a, b = (a or "").lower().strip(), (b or "").lower().strip()
+    if not a or not b:
+        return 0.0
+    if a == b:
+        return 1.0
+    # SequenceMatcher
+    seq = difflib.SequenceMatcher(None, a, b).ratio()
+    # token jaccard
+    ta, tb = set(re.findall(r"[\w一-龥]+", a)), set(re.findall(r"[\w一-龥]+", b))
+    jac = len(ta & tb) / len(ta | tb) if (ta | tb) else 0.0
+    # 子串
+    sub = 1.0 if (a in b or b in a) else 0.0
+    return 0.5 * seq + 0.3 * jac + 0.2 * sub
+
+
+def _table_to_resource_name(table: str) -> str:
+    """t_base_ent_email → enterprise_email；保守去前缀，去 _ 拼接。"""
+    name = table.lower()
+    for prefix in ("t_base_ent_", "t_biz_ent_", "t_fin_ent_", "t_ipo_", "t_base_", "t_biz_", "t_fin_", "t_tag_", "t_"):
+        if name.startswith(prefix):
+            name = name[len(prefix):]
+            break
+    return name
+
+
+def _score_classes(table: SchemaTable, classes: dict[str, Any]) -> list[ClassCandidate]:
+    """对每个类打分，返回 top 5。"""
+    table_signal = f"{table.name} {table.comment}".strip()
+    candidates: list[ClassCandidate] = []
+    for iri, cls in classes.items():
+        local = iri.rsplit("/", 1)[-1].rsplit("#", 1)[-1]
+        label = cls.labels.primary or ""
+        std = cls.labels.standard_name or ""
+        comment = cls.labels.comment or ""
+
+        # 表名 vs 类
+        s_table_label = max(_string_sim(table.name, std), _string_sim(table.name, local))
+        s_table_lbl = _string_sim(table.name, label)
+        s_comment = _string_sim(table.comment, label) if table.comment else 0.0
+        s_comment2 = _string_sim(table.comment, comment) if table.comment and comment else 0.0
+        s_resource = _string_sim(_table_to_resource_name(table.name), local)
+
+        score = max(s_table_label, s_resource) * 0.45 + s_table_lbl * 0.20 + s_comment * 0.20 + s_comment2 * 0.15
+        if score < 0.05:
+            continue
+
+        reasons = []
+        if s_resource > 0.5:
+            reasons.append(f"表名归一化与类名相近 ({s_resource:.2f})")
+        if s_comment > 0.3:
+            reasons.append(f"表注释与类标签相似 ({s_comment:.2f})")
+        if s_table_label > 0.5:
+            reasons.append(f"表名与标准名匹配 ({s_table_label:.2f})")
+
+        candidates.append(ClassCandidate(
+            iri=iri,
+            local=local,
+            label=label or local,
+            comment=comment[:120],
+            confidence=min(round(score, 2), 0.99),
+            reasoning="；".join(reasons) or "弱信号匹配",
+        ))
+
+    candidates.sort(key=lambda x: -x.confidence)
+    return candidates[:5]
+
+
+def _score_columns(
+    table: SchemaTable, target_class_iri: str | None,
+    classes: dict[str, Any], object_props: dict[str, Any], data_props: dict[str, Any],
+    sample_row: dict[str, str | None],
+) -> list[POSuggestion]:
+    """对每列推断谓词候选 (top 1)。"""
+    suggestions: list[POSuggestion] = []
+    # 候选属性 = 全本体属性（v1 不限制 domain，避免错失）
+    all_props = list(data_props.items()) + list(object_props.items())
+
+    for col in table.columns:
+        col_name = col.name
+        sample = sample_row.get(col_name)
+
+        best_iri: str | None = None
+        best_kind = "data"
+        best_score = 0.0
+        best_local = ""
+        best_reason = ""
+        best_target_class_local: str | None = None
+        best_target_template: str | None = None
+
+        # PK / FK 列特殊处理
+        is_pk = col_name == table.primary_key
+        is_fk_like = col_name.lower().endswith("_id") and not is_pk and col_name.lower() != "rid"
+
+        for iri, prop in all_props:
+            local = iri.rsplit("/", 1)[-1].rsplit("#", 1)[-1]
+            label = prop.labels.primary or ""
+            std = prop.labels.standard_name or ""
+            comment = prop.labels.comment or ""
+
+            s_name = max(_string_sim(col_name, local), _string_sim(col_name, std))
+            s_lbl = _string_sim(col.comment, label) if col.comment else 0.0
+            s_com = _string_sim(col.comment, comment) if col.comment and comment else 0.0
+            score = s_name * 0.65 + s_lbl * 0.20 + s_com * 0.15
+            if score <= best_score:
+                continue
+            best_iri = iri
+            best_local = local
+            best_score = score
+            kind_hint = "object" if prop in object_props.values() else "data"
+            best_kind = kind_hint
+            reasons = []
+            if s_name > 0.65: reasons.append(f"列名匹配 ({s_name:.2f})")
+            if s_lbl > 0.4:   reasons.append(f"列注释匹配 ({s_lbl:.2f})")
+            best_reason = "；".join(reasons) or "弱匹配"
+
+        # FK 推断：列名 _id → 对象属性 + 目标类
+        if is_fk_like:
+            # 推断 entity_id → :belongsToEnterprise → :Enterprise (按前缀)
+            target_part = col_name[:-3].lower()  # entity_id → entity
+            for iri, cls in classes.items():
+                local = iri.rsplit("/", 1)[-1].rsplit("#", 1)[-1]
+                label = cls.labels.primary or ""
+                if _string_sim(target_part, local) > 0.5 or _string_sim(target_part, label) > 0.5:
+                    # 用 belongsTo<TargetClass> 作为推断的 OP
+                    best_kind = "object"
+                    best_local = f"belongsTo{local}"
+                    best_iri = f"http://ontofly.dev/ontology/{best_local}"
+                    best_score = max(best_score, 0.85)
+                    best_reason = f"FK 推断 → 目标类 :{local}"
+                    best_target_class_local = local
+                    best_target_template = f"data:{_table_to_resource_name(target_part + 's')}/{{{col_name}}}"
+                    break
+
+        if best_score < 0.30 and not is_pk and not is_fk_like:
+            continue  # 过低不推荐
+
+        if is_pk and best_score < 0.50:
+            # PK 兜底：保证 PK 至少有一条 mapping
+            best_kind = "data"
+            best_local = f"{table.name}_pk".replace("t_", "")
+            best_iri = f"http://ontofly.dev/ontology/{best_local}"
+            best_score = 0.85
+            best_reason = "PK 兜底映射"
+
+        if not best_iri:
+            continue
+
+        suggestions.append(POSuggestion(
+            column=col_name,
+            column_type=col.type,
+            column_comment=col.comment,
+            sample_value=sample,
+            predicate_iri=best_iri,
+            predicate_local=best_local,
+            kind=best_kind,
+            datatype=_sql_type_to_xsd(col.type) if best_kind == "data" else None,
+            target_class=best_target_class_local,
+            target_template=best_target_template,
+            confidence=round(best_score, 2),
+            reasoning=best_reason,
+        ))
+    return suggestions
+
+
+@router.post("/align", response_model=AlignResponse)
+async def align_table(body: AlignRequest, request: Request) -> AlignResponse:
+    """启发式 AI 推断映射 (v1)。LLM 精化留 v2。"""
+    state = getattr(request.app.state, "alita", None)
+    tbox = state.tbox if state else None
+    if tbox is None:
+        raise HTTPException(503, "Ontology TBox not loaded")
+
+    # 拉表元信息
+    schema_resp = await get_source_schema(body.source_id)
+    table = next((t for t in schema_resp.tables if t.name == body.table), None)
+    if table is None:
+        raise HTTPException(404, f"Table '{body.table}' not found")
+
+    # 拉一行样例
+    sample_sql = f"SELECT * FROM {body.table} LIMIT 1"
+    sample_row = await _fetch_sample_row(sample_sql) or {}
+
+    # 推断 class candidates
+    class_cands = _score_classes(table, tbox.classes)
+    if body.target_class_iri:
+        # 用户强制指定目标类
+        forced = next((c for c in class_cands if c.iri == body.target_class_iri), None)
+        if forced is None and body.target_class_iri in tbox.classes:
+            cls = tbox.classes[body.target_class_iri]
+            forced = ClassCandidate(
+                iri=body.target_class_iri,
+                local=body.target_class_iri.rsplit("/", 1)[-1].rsplit("#", 1)[-1],
+                label=cls.labels.primary or "",
+                comment=cls.labels.comment or "",
+                confidence=1.0,
+                reasoning="用户指定目标类",
+            )
+        if forced:
+            class_cands = [forced] + [c for c in class_cands if c.iri != forced.iri]
+
+    suggested = class_cands[0] if class_cands else None
+
+    # subject template
+    pk = table.primary_key or (table.columns[0].name if table.columns else "id")
+    subject_template = f"data:{_table_to_resource_name(table.name)}/{{{pk}}}"
+
+    # PO suggestions
+    po_suggestions = _score_columns(
+        table, suggested.iri if suggested else None,
+        tbox.classes, tbox.object_properties, tbox.data_properties,
+        sample_row,
+    )
+
+    # rejected columns（被认为不需要映射）
+    used_cols = {s.column for s in po_suggestions}
+    rejected = [
+        {"column": c.name, "reason": "无显著语义匹配，建议人工确认是否需要映射"}
+        for c in table.columns if c.name not in used_cols
+    ]
+
+    # reverse links（FK 列 → 反向连接）
+    reverse_links: list[ReverseLink] = []
+    for s in po_suggestions:
+        if s.kind == "object" and s.target_class and suggested:
+            reverse_links.append(ReverseLink(
+                from_class_iri=s.target_class,
+                from_class_local=s.target_class,
+                predicate_local=f"has{suggested.local}",
+                to_class_iri=suggested.iri,
+                to_class_local=suggested.local,
+                fk_column=s.column,
+                confidence=round(s.confidence * 0.9, 2),
+                reasoning=f"基于 FK {s.column} 反向推断",
+            ))
+
+    return AlignResponse(
+        source_id=body.source_id,
+        table=body.table,
+        table_comment=table.comment,
+        suggested_class=suggested,
+        alternative_classes=class_cands[1:],
+        subject_template=subject_template,
+        subject_column=pk,
+        po_suggestions=po_suggestions,
+        rejected_columns=rejected,
+        reverse_links=reverse_links,
+        sample_row={k: (str(v) if v is not None else None) for k, v in sample_row.items()},
+    )
+
+
+# ─── Mappings serialize / validate / save ─────────────────────────────────────
+
+
+class POPairInput(BaseModel):
+    predicate_iri: str
+    predicate_local: str
+    kind: str
+    column: str | None = None
+    datatype: str | None = None
+    target_template: str | None = None
+
+
+class TriplesMapInput(BaseModel):
+    id: str
+    source_table: str
+    source_columns: list[str]
+    where_conditions: str = ""
+    subject_template: str
+    class_iri: str | None = None
+    class_local: str | None = None
+    po_pairs: list[POPairInput]
+    # 可选附加：reverse link 在 OBDA 里作为单独 mappingId 入
+    reverse_link: dict[str, str] | None = None  # { from_template, predicate, to_template }
+
+
+class SerializeRequest(BaseModel):
+    triples_maps: list[TriplesMapInput]
+
+
+class SerializeResponse(BaseModel):
+    obda_text: str
+
+
+def _shorten_iri(iri: str, prefixes: dict[str, str]) -> str:
+    if not iri:
+        return ""
+    for short, full in prefixes.items():
+        if iri.startswith(full):
+            local = iri[len(full):]
+            return (short + ":" if short else ":") + local
+    return f"<{iri}>"
+
+
+def _emit_tm(tm: TriplesMapInput, prefixes: dict[str, str]) -> str:
+    """单个 TriplesMap → OBDA 文本块"""
+    lines: list[str] = []
+    lines.append(f"mappingId   {tm.id}")
+
+    cls_short = _shorten_iri(tm.class_iri, prefixes) if tm.class_iri else None
+
+    # 构造 target 段
+    target_parts: list[str] = []
+    if cls_short:
+        target_parts.append(f"a {cls_short}")
+    for po in tm.po_pairs:
+        pred = _shorten_iri(po.predicate_iri, prefixes)
+        if po.kind == "data":
+            dt = po.datatype or "xsd:string"
+            obj = f'"{{{po.column}}}"^^{dt}'
+        else:
+            obj = po.target_template or f"<{po.predicate_iri}>"
+        target_parts.append(f"{pred} {obj}")
+
+    if not target_parts:
+        target_parts.append(_shorten_iri(tm.class_iri or "", prefixes) or "rdf:type")
+
+    target_line = f"target      {tm.subject_template} "
+    if len(target_parts) == 1:
+        lines.append(target_line + target_parts[0] + " .")
+    else:
+        lines.append(target_line + target_parts[0] + " ;")
+        for p in target_parts[1:-1]:
+            lines.append(" " * 16 + p + " ;")
+        lines.append(" " * 16 + target_parts[-1] + " .")
+
+    # source 段
+    cols_str = ", ".join(tm.source_columns) if tm.source_columns else "*"
+    src_lines = [f"source      SELECT {cols_str}"]
+    src_lines.append(" " * 12 + f"FROM {tm.source_table}")
+    if tm.where_conditions:
+        src_lines.append(" " * 12 + f"WHERE {tm.where_conditions}")
+    lines.extend(src_lines)
+    return "\n".join(lines)
+
+
+@router.post("/mappings/serialize", response_model=SerializeResponse)
+async def serialize_mappings(body: SerializeRequest) -> SerializeResponse:
+    prefixes, _ = _load_mappings()
+    blocks = [_emit_tm(tm, prefixes) for tm in body.triples_maps]
+    return SerializeResponse(obda_text="\n\n".join(blocks))
+
+
+class ValidateRequest(BaseModel):
+    obda_text: str
+    full_file: bool = False  # True: 输入是完整 .obda 文件；False: 只是 mapping 块
+
+
+class ValidateError(BaseModel):
+    severity: str       # 'error' | 'warning'
+    message: str
+    line: int | None = None
+
+
+class ValidateResponse(BaseModel):
+    ok: bool
+    errors: list[ValidateError]
+    parsed_mappings: int
+
+
+@router.post("/mappings/validate", response_model=ValidateResponse)
+async def validate_mappings(body: ValidateRequest, request: Request) -> ValidateResponse:
+    """v1 Python 侧轻量校验：parse + IRI 词表 + 列引用一致性。
+    v2 升级为调 ontop validate CLI 子进程（spec §12.5）。"""
+    state = getattr(request.app.state, "alita", None)
+    tbox = state.tbox if state else None
+
+    text = body.obda_text
+    if not body.full_file:
+        # 包装成完整 OBDA 让 parser 能识别
+        existing_prefixes, _ = _load_mappings()
+        prefix_block = "[PrefixDeclaration]\n" + "\n".join(
+            f"{k}:           {v}" if k else f":           {v}" for k, v in existing_prefixes.items()
+        )
+        text = f"{prefix_block}\n\n[MappingDeclaration] @collection [[\n\n{text}\n\n]]\n"
+
+    errors: list[ValidateError] = []
+    try:
+        prefixes, mappings = parse_obda(text)
+    except Exception as e:
+        return ValidateResponse(ok=False, errors=[
+            ValidateError(severity="error", message=f"OBDA 语法解析失败: {e}"),
+        ], parsed_mappings=0)
+
+    if not mappings:
+        errors.append(ValidateError(severity="warning", message="未解析出任何 TriplesMap"))
+
+    if tbox:
+        all_class_iris = set(tbox.classes.keys())
+        all_prop_iris = set(tbox.object_properties.keys()) | set(tbox.data_properties.keys())
+        for m in mappings:
+            for g in m.target_groups:
+                if g.class_iri and g.class_iri not in all_class_iris:
+                    errors.append(ValidateError(
+                        severity="warning",
+                        message=f"[{m.id}] 类 {g.class_iri} 在本体 TBox 中未声明（拼写或新增类？）",
+                    ))
+                # 检查列引用一致性
+                for po in g.po_pairs:
+                    if po.column and po.column not in m.source_columns:
+                        errors.append(ValidateError(
+                            severity="error",
+                            message=f"[{m.id}] 引用的列 {{{po.column}}} 不在 SELECT 中",
+                        ))
+                    if po.predicate_iri and po.predicate_iri not in all_prop_iris:
+                        errors.append(ValidateError(
+                            severity="warning",
+                            message=f"[{m.id}] 谓词 {po.predicate_iri} 在本体中未声明",
+                        ))
+
+    has_error = any(e.severity == "error" for e in errors)
+    return ValidateResponse(ok=not has_error, errors=errors, parsed_mappings=len(mappings))
+
+
+class SaveRequest(BaseModel):
+    obda_text: str               # 替换/追加的 mapping 块（不含 PrefixDeclaration / [[ ]] 包裹）
+    mode: Literal["append", "replace_all"] = "append"
+
+
+class SaveResponse(BaseModel):
+    ok: bool
+    backup_path: str
+    message: str
+    triples_maps_after: int
+
+
+def _backup_dir() -> Path:
+    """备份目录：mapping.obda 同级 backups/。挂载在 host 可见处。"""
+    d = _obda_path().parent / "backups"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def _backup_mapping_file() -> str:
+    """备份当前 mapping.obda → backups/mapping.obda.bak.<ts>，最多保留 10 份。"""
+    src = _obda_path()
+    if not src.exists():
+        return ""
+    ts = time.strftime("%Y%m%d_%H%M%S")
+    bak = _backup_dir() / f"{src.name}.bak.{ts}"
+    bak.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+    backups = sorted(_backup_dir().glob(f"{src.name}.bak.*"), reverse=True)
+    for old in backups[10:]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return str(bak)
+
+
+@router.post("/mappings/save", response_model=SaveResponse)
+async def save_mappings(body: SaveRequest, request: Request) -> SaveResponse:
+    # 先校验
+    v = await validate_mappings(ValidateRequest(obda_text=body.obda_text, full_file=False), request)
+    if not v.ok:
+        msgs = "; ".join(e.message for e in v.errors if e.severity == "error")
+        raise HTTPException(400, f"校验失败：{msgs}")
+
+    src = _obda_path()
+    if not src.exists():
+        raise HTTPException(500, f"mapping 文件不存在: {src}")
+
+    # 备份
+    bak_path = _backup_mapping_file()
+
+    current = src.read_text(encoding="utf-8")
+
+    if body.mode == "replace_all":
+        # 完整替换 [[ ... ]] 内的内容
+        new_content = re.sub(
+            r"(\[MappingDeclaration\]\s*@collection\s*\[\[)(.*?)(\]\])",
+            lambda m: m.group(1) + "\n\n" + body.obda_text.strip() + "\n\n" + m.group(3),
+            current,
+            count=1,
+            flags=re.S,
+        )
+    else:  # append
+        # 在最后一个 mappingId 块之后、]] 之前追加
+        new_content = current.replace(
+            "]]",
+            "\n" + body.obda_text.strip() + "\n\n]]",
+            1,
+        )
+
+    src.write_text(new_content, encoding="utf-8")
+    # 失效 cache
+    _cache.pop("obda", None)
+    _cache.pop("mtime", None)
+
+    # 重新解析校验
+    _, mappings_after = _load_mappings()
+
+    return SaveResponse(
+        ok=True,
+        backup_path=bak_path,
+        message=f"映射已保存 · 备份至 {Path(bak_path).name if bak_path else '(无)'} · 共 {len(mappings_after)} 条 TriplesMap · 重启 Ontop 后 SPARQL 改写生效",
+        triples_maps_after=len(mappings_after),
     )

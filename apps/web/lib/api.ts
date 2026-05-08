@@ -511,6 +511,174 @@ export async function testSourceConfig(body: {
   return resp.json() as Promise<SourceTestResult>;
 }
 
+// === Mapping Authoring API (M5b · Phase B) ===
+
+export interface SchemaColumn {
+  name: string;
+  type: string;
+  comment: string;
+  nullable: boolean;
+}
+
+export interface SchemaTable {
+  name: string;
+  comment: string;
+  rows: number;
+  column_count: number;
+  columns: SchemaColumn[];
+  primary_key: string | null;
+  is_mapped: boolean;
+  mapping_count: number;
+}
+
+export interface SourceSchemaResponse {
+  source_id: string;
+  tables: SchemaTable[];
+  total_tables: number;
+  mapped_tables: number;
+}
+
+export interface ClassCandidate {
+  iri: string;
+  local: string;
+  label: string;
+  comment: string;
+  confidence: number;
+  reasoning: string;
+}
+
+export interface POSuggestion {
+  column: string;
+  column_type: string;
+  column_comment: string;
+  sample_value: string | null;
+  predicate_iri: string;
+  predicate_local: string;
+  kind: "data" | "object";
+  datatype: string | null;
+  target_class: string | null;
+  target_template: string | null;
+  confidence: number;
+  reasoning: string;
+}
+
+export interface ReverseLink {
+  from_class_iri: string;
+  from_class_local: string;
+  predicate_local: string;
+  to_class_iri: string;
+  to_class_local: string;
+  fk_column: string;
+  confidence: number;
+  reasoning: string;
+}
+
+export interface AlignResponse {
+  source_id: string;
+  table: string;
+  table_comment: string;
+  suggested_class: ClassCandidate | null;
+  alternative_classes: ClassCandidate[];
+  subject_template: string;
+  subject_column: string | null;
+  po_suggestions: POSuggestion[];
+  rejected_columns: { column: string; reason: string }[];
+  reverse_links: ReverseLink[];
+  sample_row: Record<string, string | null>;
+}
+
+export interface POPairInput {
+  predicate_iri: string;
+  predicate_local: string;
+  kind: "data" | "object";
+  column?: string | null;
+  datatype?: string | null;
+  target_template?: string | null;
+}
+
+export interface TriplesMapInput {
+  id: string;
+  source_table: string;
+  source_columns: string[];
+  where_conditions?: string;
+  subject_template: string;
+  class_iri?: string | null;
+  class_local?: string | null;
+  po_pairs: POPairInput[];
+}
+
+export interface ValidateError {
+  severity: "error" | "warning";
+  message: string;
+  line: number | null;
+}
+
+export interface ValidateResponse {
+  ok: boolean;
+  errors: ValidateError[];
+  parsed_mappings: number;
+}
+
+export interface SaveResponse {
+  ok: boolean;
+  backup_path: string;
+  message: string;
+  triples_maps_after: number;
+}
+
+export async function getSourceSchema(sourceId: string): Promise<SourceSchemaResponse> {
+  const resp = await fetch(`${BASE}/pipeline/sources/${encodeURIComponent(sourceId)}/schema`);
+  if (!resp.ok) throw new Error(`pipeline schema http ${resp.status}`);
+  return resp.json() as Promise<SourceSchemaResponse>;
+}
+
+export async function alignTable(body: {
+  source_id: string;
+  table: string;
+  target_class_iri?: string | null;
+}): Promise<AlignResponse> {
+  const resp = await fetch(`${BASE}/pipeline/align`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!resp.ok) throw new Error(`pipeline align http ${resp.status}`);
+  return resp.json() as Promise<AlignResponse>;
+}
+
+export async function serializeMappings(triples_maps: TriplesMapInput[]): Promise<{ obda_text: string }> {
+  const resp = await fetch(`${BASE}/pipeline/mappings/serialize`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ triples_maps }),
+  });
+  if (!resp.ok) throw new Error(`pipeline serialize http ${resp.status}`);
+  return resp.json() as Promise<{ obda_text: string }>;
+}
+
+export async function validateMappings(obda_text: string): Promise<ValidateResponse> {
+  const resp = await fetch(`${BASE}/pipeline/mappings/validate`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ obda_text, full_file: false }),
+  });
+  if (!resp.ok) throw new Error(`pipeline validate http ${resp.status}`);
+  return resp.json() as Promise<ValidateResponse>;
+}
+
+export async function saveMappings(obda_text: string): Promise<SaveResponse> {
+  const resp = await fetch(`${BASE}/pipeline/mappings/save`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ obda_text, mode: "append" }),
+  });
+  if (!resp.ok) {
+    const t = await resp.text();
+    throw new Error(`pipeline save http ${resp.status}: ${t}`);
+  }
+  return resp.json() as Promise<SaveResponse>;
+}
+
 export const adminApi = {
   // roles
   listRoles: () => adminFetch<AdminRole[]>("/admin/roles"),

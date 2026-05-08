@@ -1,6 +1,6 @@
 # Spec: AlitaSense — 基于本体的智能问数 Agent
 
-> **状态：** Draft v0.6
+> **状态：** Draft v0.7
 > **范围：** v1 产品原型（Prototype Validation），目标是跑通完整闭环并验证 LLM + OWL 2 QL + Ontop + OBAC 路径可行
 > **隶属：** 蓝象 AI 可信数据空间子模块
 
@@ -556,6 +556,80 @@ v2 重构方向：废弃 env 变量分支，所有连接池由 `sources.yaml` �
 
 智能数据管道的 R2RML 创作工作流（spec §14，待引入）的 Phase 1 改为从 `/sources` 列表选择数据源，不再要求用户在工作流中输入连接信息。单源场景下默认选中 default。多源场景下顶部下拉切换。
 
+## 14. 映射创作工作流（v0.7 新增）
+
+### 14.1 与 §12 智能数据管道（view）的关系
+
+| 路径 | 角色 | 状态 |
+|---|---|---|
+| `/pipeline` | **board** —— 看健康度（拓扑）+ 浏览所有 mapping（工作台） | M5 已上线 |
+| `/pipeline/new` | **wizard** —— 创建/编辑单条 mapping | M5b Phase B 上线 |
+
+两者通过 URL 参数协议互联：
+
+```
+/pipeline                                  → board, default tab=topology
+/pipeline?tab=workbench&select=<id>        → board, 自动选中某条 mapping
+/pipeline?saved=1&select=<id>              → board, 顶部弹"已保存"toast
+
+/pipeline/new                              → wizard, Phase 1 干净起步
+/pipeline/new?target_class=<iri>           → wizard, Phase 1 预选目标类（Gap 入口）
+/pipeline/new?source=<id>&table=<name>     → wizard, 跳到 Phase 2
+/pipeline/new?edit=<mapping_id>            → wizard, Phase 3 编辑现有（v2 实现）
+```
+
+### 14.2 三阶段工作流
+
+```
+[1 SOURCE] ──────► [2 ALIGN] ──────► [3 AUTHOR]
+   选数据源/表          AI 推断候选          手动精修 + 落盘
+```
+
+**Phase 1 SOURCE**：左 440px 数据源/表列表（按映射状态分组：未映射/已映射），右主区表的列详情（PK/FK 启发推断）。点 [🤖 AI 推断映射] 进入 Phase 2。
+
+**Phase 2 ALIGN**：AI 推断 banner（启发式 v1，LLM 留 v2）+ Top-3 候选类卡（confidence bar + 推断理由）+ 主语 IRI 模板（可编辑）+ PO 推断表（每行 ✓/○ 接受切换 + 置信度色标）+ 反向连接候选 + Rejected 列。
+
+**Phase 3 AUTHOR**：双视图 Tab 切换：
+- **Visual** —— 可编辑 PO 表（input 直接改谓词名）+ 主语模板编辑 + [↻ 重生成 OBDA] 触发后端 serialize
+- **Source** —— 直接编辑 OBDA 文本（v1 用 textarea；v2 升级为 Monaco）
+
+### 14.3 后端端点
+
+```
+GET  /pipeline/sources/{id}/schema        全表列表 + 列元数据 + 启发 PK
+POST /pipeline/align                      启发式推断（→ AlignResponse）
+POST /pipeline/mappings/serialize         内部模型 → OBDA 文本
+POST /pipeline/mappings/validate          parse + 类/谓词词表 + 列引用一致性
+POST /pipeline/mappings/save              校验 → 备份 → 写盘（mtime 失效）
+```
+
+### 14.4 启发式 AI 推断（v1）
+
+**Layer A · 启发式预筛**（v1 已实现，零成本）：
+- 字符相似度（`difflib.SequenceMatcher` + token Jaccard + 子串包含）
+- 类型兼容矩阵（VARCHAR↔xsd:string，DECIMAL↔xsd:decimal 等）
+- FK 启发：列名 `*_id` → 推断对象属性 + 目标类
+- PK 兜底：保证主键列至少产生一条 PO
+
+**Layer B · LLM 精化**（v2 计划，未实现）：
+- 把 top-5 候选类 + 列详情 + 样例值喂给 LLM，输出结构化 JSON
+- 回归到 Layer A 输出格式，前端兼容
+
+### 14.5 落盘 + 备份
+
+- 校验**失败**（error 级）→ 拒绝写入，返回 400
+- 校验**通过** → 备份 `apps/ontop/mapping.obda` 到 `apps/ontop/backups/mapping.obda.bak.<ts>`
+- 备份保留最新 10 份，FIFO 清理
+- 写盘后清空 `_cache["obda"]` + `_cache["mtime"]`，下次访问自动重读
+
+**重启策略**：v1 不自动 `docker compose restart ontop`（避免容器需要 docker socket 权限）。保存成功后前端弹 toast 提示用户手动重启。
+
+### 14.6 安全约束
+
+- `apps/ontop/mapping.obda` 是唯一可写目标（路径 traversal 防御）
+- 备份目录 `apps/ontop/backups/` 已 gitignored
+- v2: 操作审计日志（who saved what when）
+
 ---
 
 ## Changelog
@@ -568,3 +642,4 @@ v2 重构方向：废弃 env 变量分支，所有连接池由 `sources.yaml` �
 | 2026-05-05 | v0.4 | 新增 §12 集成架构：Ontop 用官方 Docker 镜像；Agent ↔ Ontop 走 HTTP SPARQL（非 MCP/Skill）；v1 不引入 Skill 但留 v2 seam |
 | 2026-05-08 | v0.5 | §12 增 12.4 存储架构（纯虚拟化无物化，显式拒绝 triple store）+ 12.5 Ontop 工具链复用边界（v1 自研轻量解析器，v2 调 CLI 用 bootstrap/validate/to-r2rml） |
 | 2026-05-08 | v0.6 | 新增 §13 数据源管理：独立 `/sources` 一级菜单（与 settings 职责分离）；YAML 存储 + 密码脱敏 + 测试连接；M5b Phase A 已落地 |
+| 2026-05-08 | v0.7 | 新增 §14 映射创作工作流：`/pipeline/new` 三阶段 wizard；启发式 AI 推断 + serialize/validate/save 端点；备份回滚机制；M5b Phase B 已落地 |

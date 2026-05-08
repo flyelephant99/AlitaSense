@@ -35,6 +35,8 @@ pnpm-debug.log*
 .env.local
 .env.*.local
 apps/agent/sources.yaml
+apps/ontop/backups/*
+!apps/ontop/backups/.gitkeep
 
 # IDE
 .vscode/
