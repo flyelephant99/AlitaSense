@@ -1,0 +1,257 @@
+[PrefixDeclaration]
+:           http://ontofly.dev/ontology/
+data:       http://lanxiang.com/data/
+xsd:        http://www.w3.org/2001/XMLSchema#
+rdf:        http://www.w3.org/1999/02/22-rdf-syntax-ns#
+rdfs:       http://www.w3.org/2000/01/rdf-schema#
+
+[MappingDeclaration] @collection [[
+
+mappingId   Enterprise-basic
+target      data:enterprise/{entity_id} a :Enterprise ;
+                :entity_id "{entity_id}"^^xsd:string ;
+                :entity_name "{entity_name}"^^xsd:string ;
+                :short_name "{entity_name}"^^xsd:string ;
+                :credit_code "{credit_code}"^^xsd:string ;
+                :organization_code "{organization_code}"^^xsd:string ;
+                :register_code "{register_code}"^^xsd:string ;
+                :business_scope "{business_scope}"^^xsd:string ;
+                :register_address "{register_department}"^^xsd:string ;
+                :industry "{entity_type}"^^xsd:string ;
+                :legal_person "{legal_person}"^^xsd:string ;
+                :entity_status "{entity_status}"^^xsd:string ;
+                :register_date "{register_date}"^^xsd:string .
+source      SELECT entity_id, entity_name, credit_code, organization_code, register_code,
+                   business_scope, register_department, entity_type, legal_person,
+                   entity_status, register_date
+            FROM t_base_entity_info
+            WHERE entity_name IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Enterprise-hasHistoryCapital
+target      data:enterprise/{entity_id} :hasHistoryCapital data:reg_cap_hist/{entity_id} .
+            data:reg_cap_hist/{entity_id} a :EnterpriseRegisteredCapitalHistory ;
+                :regist_capital "{register_capital_dec}"^^xsd:decimal ;
+                :regist_capital_ccy_code "{currency_code}"^^xsd:string ;
+                :regist_capital_info "{register_capital}"^^xsd:string .
+source      SELECT entity_id,
+                   register_capital,
+                   CAST(register_capital AS DECIMAL(20,4)) AS register_capital_dec,
+                   currency_code
+            FROM t_base_entity_info
+            WHERE register_capital IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Enterprise-actualCapital
+target      data:enterprise/{entity_id} :actual_capital "{actual_capital_dec}"^^xsd:decimal .
+source      SELECT entity_id,
+                   CAST(actual_capital AS DECIMAL(20,4)) AS actual_capital_dec
+            FROM t_base_entity_info
+            WHERE actual_capital IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Enterprise-address
+target      data:enterprise/{entity_id} :register_address "{address}"^^xsd:string .
+source      SELECT entity_id, address
+            FROM t_base_ent_address
+            WHERE address IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Enterprise-scale
+target      data:enterprise/{entity_id} :enterprise_scale "{tag_name}"^^xsd:string .
+source      SELECT entity_id, tag_name
+            FROM t_tag_ent_scale
+            WHERE tag_name IS NOT NULL
+              AND entity_id IS NOT NULL
+
+mappingId   Shareholder-info
+target      data:shareholder/{rid} a :企业股东 ;
+                :shareholder_id "{rid}"^^xsd:string ;
+                :shareholder_name "{shareholder_name}"^^xsd:string ;
+                :shareholder_type "{shareholder_type}"^^xsd:string ;
+                :shareholder_percent "{shareholder_percent}"^^xsd:string ;
+                :is_history "{is_history}"^^xsd:string ;
+                :subscribed_capital "{subscribed_capital}"^^xsd:string ;
+                :contributed_capital "{contributed_capital_dec}"^^xsd:decimal .
+source      SELECT rid, entity_id, shareholder_name, shareholder_type,
+                   shareholder_percent, is_history, subscribed_capital,
+                   CAST(contributed_capital AS DECIMAL(20,4)) AS contributed_capital_dec
+            FROM t_base_ent_shareholder
+            WHERE rid IS NOT NULL
+
+mappingId   Shareholder-link
+target      data:enterprise/{entity_id} :hasShareholder data:shareholder/{rid} .
+source      SELECT rid, entity_id FROM t_base_ent_shareholder
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   Shareholder-investsIn
+target      data:shareholder/{rid} :investsIn data:enterprise/{entity_id} .
+source      SELECT rid, entity_id FROM t_base_ent_shareholder
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   ShareRatio-info
+target      data:share_ratio/{rid} a :ShareRatioRecord ;
+                :shareholder_name "{shareholder_name}"^^xsd:string ;
+                :shareholder_percent "{shareholder_percent}"^^xsd:string ;
+                :subscribed_capital "{subscribed_capital}"^^xsd:string ;
+                :contributed_capital "{contributed_capital_dec}"^^xsd:decimal ;
+                :subscribed_date "{subscribed_date}"^^xsd:string ;
+                :is_history "{is_history}"^^xsd:string .
+source      SELECT rid, entity_id, shareholder_name, shareholder_percent,
+                   subscribed_capital, contributed_date AS subscribed_date, is_history,
+                   CAST(contributed_capital AS DECIMAL(20,4)) AS contributed_capital_dec
+            FROM t_base_ent_share_ratio
+            WHERE rid IS NOT NULL
+
+mappingId   ShareRatio-link
+target      data:enterprise/{entity_id} :hasShareRatio data:share_ratio/{rid} .
+source      SELECT rid, entity_id FROM t_base_ent_share_ratio
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   Penalty-info
+target      data:penalty/{rid} a :AdministrativePenalty ;
+                :罚款金额 "{punish_amount}"^^xsd:string ;
+                :违法事实 "{illegal_fact}"^^xsd:string ;
+                :处罚机关 "{department}"^^xsd:string ;
+                :处罚开始日期 "{punish_start_date}"^^xsd:string ;
+                :处罚决定书文号 "{punish_number}"^^xsd:string .
+source      SELECT rid, entity_id, punish_start_date, punish_amount, illegal_fact,
+                   department, punish_number
+            FROM t_biz_ent_admin_punish
+            WHERE rid IS NOT NULL
+
+mappingId   Penalty-initiates
+target      data:enterprise/{entity_id} :initiates_event data:penalty/{rid} .
+source      SELECT rid, entity_id FROM t_biz_ent_admin_punish
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   Bid-info
+target      data:bid/{rid} a :BiddingInfo ;
+                :rid "{rid}"^^xsd:string ;
+                :project_no "{project_no}"^^xsd:string ;
+                :project_summary "{project_summary}"^^xsd:string ;
+                :project_bid_money "{project_bid_money}"^^xsd:string ;
+                :bid_invitation_party "{entity_id}"^^xsd:string ;
+                :publish_time "{publish_time}"^^xsd:string ;
+                :bid_role "{bid_role}"^^xsd:string .
+source      SELECT rid, entity_id, project_no, project_summary, project_bid_money,
+                   bid_role, publish_time
+            FROM t_bid_info
+            WHERE rid IS NOT NULL
+
+mappingId   Bid-link
+target      data:enterprise/{entity_id} :hasBid data:bid/{rid} .
+source      SELECT rid, entity_id FROM t_bid_info
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   Funding-info
+target      data:funding/{rid} a :EnterpriseFundingInfo ;
+                :financing_date "{financing_date}"^^xsd:string ;
+                :currency "{currency}"^^xsd:string ;
+                :after_invest_valuation "{after_invest_valuation}"^^xsd:string ;
+                :before_invest_valuation "{before_invest_valuation}"^^xsd:string ;
+                :financing_round "{financing_round}"^^xsd:string .
+source      SELECT rid, entity_id, financing_date, currency,
+                   after_invest_valuation, before_invest_valuation, financing_round
+            FROM t_fin_ent_finance
+            WHERE rid IS NOT NULL
+
+mappingId   Funding-initiates
+target      data:enterprise/{entity_id} :initiates_event data:funding/{rid} .
+source      SELECT rid, entity_id FROM t_fin_ent_finance
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   BoardMember-info
+target      data:director/{rid} a :CompanyDirectorAndSupervisor ;
+                :entity_name "{person_name}"^^xsd:string ;
+                :position "{title_name}"^^xsd:string ;
+                :person_rank "{person_rank}"^^xsd:string ;
+                :start_date "{start_date}"^^xsd:string .
+source      SELECT rid, entity_id, person_name, title_name, person_rank, start_date
+            FROM t_ipo_main_staff
+            WHERE rid IS NOT NULL
+
+mappingId   BoardMember-belongsToOrg
+target      data:director/{rid} :belongsToOrg data:enterprise/{entity_id} .
+source      SELECT rid, entity_id FROM t_ipo_main_staff
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   TopManager-info
+target      data:manager/{rid} a :CompanyDirectorAndSupervisor ;
+                :entity_name "{person_name}"^^xsd:string ;
+                :position "{title_name}"^^xsd:string ;
+                :person_rank "{person_rank}"^^xsd:string ;
+                :start_date "{start_date}"^^xsd:string .
+source      SELECT rid, entity_id, person_name, title_name, person_rank, start_date
+            FROM t_ipo_top_manager
+            WHERE rid IS NOT NULL
+
+mappingId   TopManager-belongsToOrg
+target      data:manager/{rid} :belongsToOrg data:enterprise/{entity_id} .
+source      SELECT rid, entity_id FROM t_ipo_top_manager
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   Investment-info
+target      data:investment/{rid} a :EnterpriseOutboundInvestment ;
+                :investee_name "{investee_name}"^^xsd:string ;
+                :invest_amount "{subscribed_capital_cny}"^^xsd:string ;
+                :shareholder_percent "{shareholder_percent}"^^xsd:string ;
+                :subscribed_date "{subscribed_date}"^^xsd:string ;
+                :is_ipo "{is_ipo}"^^xsd:string .
+source      SELECT rid, entity_id, investee_name, subscribed_capital_cny,
+                   shareholder_percent, subscribed_date, is_ipo
+            FROM t_biz_ent_invest
+            WHERE rid IS NOT NULL
+
+mappingId   Investment-initiates
+target      data:enterprise/{entity_id} :initiates_event data:investment/{rid} .
+source      SELECT rid, entity_id FROM t_biz_ent_invest
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+mappingId   Guarantee-info
+target      data:guarantee/{rid} a :GuaranteeInfo ;
+                :主体名称 "{guarantor_ename}"^^xsd:string ;
+                :担保方名称 "{guarantor_ename}"^^xsd:string ;
+                :关联公司 "{guarantored_ename}"^^xsd:string ;
+                :担保开始日期 "{guarantee_begin_dt}"^^xsd:string ;
+                :担保方式 "{guarantee_mode}"^^xsd:string ;
+                :币种代码 "{cry_cd}"^^xsd:string .
+source      SELECT rid, entity_id, guarantor_ename, guarantored_ename,
+                   guarantee_begin_dt, guarantee_mode, cry_cd, guarantee_amt
+            FROM t_ipo_guarantee
+            WHERE rid IS NOT NULL
+
+mappingId   Guarantee-initiates
+target      data:enterprise/{entity_id} :initiates_event data:guarantee/{rid} .
+source      SELECT rid, entity_id FROM t_ipo_guarantee
+            WHERE entity_id IS NOT NULL AND rid IS NOT NULL
+
+;; =============================================================================
+;; M2.05 派生属性映射 (OBAC 闭包视图)
+;; MySQL 视图由 data/seed/16_obac_closure_views_mysql.sql 创建
+;; =============================================================================
+
+;; --- DEMO · Enterprise → createdBy → Agent ---
+mappingId   Demo-Enterprise-CreatedBy
+target      data:enterprise/{enterprise_id} <http://lanxiang.com/obac/ontology/v1#createdBy>
+                                            data:agent/{username} .
+source      SELECT username, enterprise_id FROM v_belongs_to_org
+
+;; --- v_role_closure → :inheritsRoleTransitively ---
+mappingId   Derived-RoleClosure
+target      data:role/{role_id} :inheritsRoleTransitively data:role/{inherits_role_id} ;
+                :roleClosureDepth "{depth}"^^xsd:integer .
+source      SELECT role_id, inherits_role_id, depth FROM v_role_closure
+
+;; --- v_dept_closure → :hasAncestorDepartment ---
+mappingId   Derived-DeptClosure
+target      data:department/{dept_id} :hasAncestorDepartment data:department/{ancestor_dept_id} ;
+                :departmentClosureDepth "{depth}"^^xsd:integer .
+source      SELECT dept_id, ancestor_dept_id, depth FROM v_dept_closure
+
+;; --- v_belongs_to_org → :belongsToOrgEnterprise ---
+mappingId   Derived-BelongsToOrg
+target      data:user/{username} :belongsToOrgEnterprise data:enterprise/{enterprise_id} .
+source      SELECT username, enterprise_id FROM v_belongs_to_org
+
+]]

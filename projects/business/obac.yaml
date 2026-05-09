@@ -1,0 +1,1101 @@
+spec_id: LX-OBAC-SPEC-001
+spec_version: v3.0
+generated_at: '2026-05-04'
+source_doc: 蓝象 OBAC 本体动词设计规范 v3.0.md
+namespace: http://lanxiang.com/obac/ontology/v1#
+changelog:
+  - version: v3.0
+    date: '2026-05-04'
+    changes:
+      - "L2: 新增 Agent 相关谓词 actsOnBehalfOf/supervisedBy/authenticatedBy/delegatedPermissionScope"
+      - "L2: 新增组织结构谓词 belongsToDepartment/departmentPartOf/parentDepartment/teamBelongsToDepartment"
+      - "L2: 新增角色谓词 roleAppliesTo/inheritsRole"
+  - version: v2.0
+    date: '2026-04-25'
+    changes:
+      - "L1: hasAttribute/hasIdentifier/classifiedAs 设为 inactive（非 ObjectProperty，不参与推理链）"
+      - "L2: 新增 hasRole/assignedScope/backupBinding/createsType/taskInTeam；collaboratesWith/servesCustomer/locatedInRegion/delegatedFrom 设为 inactive"
+      - "L3: isDelegateOf/isAuditorOf/isBackupOf 设为 inactive（依赖未启用 L2 或 DP）"
+      - "L4: canCreate/canApprove/canReject/canExport/canShare/canDelegate/canAudit/canAssign/canArchive 设为 inactive（依赖未启用 L2 或 DP）"
+predicate_functions:
+  - id: L1-01
+    name: partOf
+    alias: 属于
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:partOf
+    summary: 部分-整体关系，传递属性。
+    source_code: |
+      TransitiveObjectProperty( :partOf )
+      InverseObjectProperties( :partOf :hasPart )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-02
+    name: hasPart
+    alias: 包含部分
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:hasPart
+    summary: partOf 的逆属性。
+    source_code: |
+      TransitiveObjectProperty( :hasPart )
+      InverseObjectProperties( :hasPart :partOf )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-03
+    name: locatedIn
+    alias: 位于
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:locatedIn
+    summary: 地理包含关系。
+    source_code: |
+      TransitiveObjectProperty( :locatedIn )
+      ObjectPropertyDomain( :locatedIn :Thing )
+      ObjectPropertyRange( :locatedIn :Location )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-04
+    name: hasAttribute
+    alias: 具有属性
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: OWL 元机制，非业务关系谓词；属性挂载应使用 DataProperty，不参与对象属性推理链。
+    entrypoint: lx:hasAttribute
+    summary: 属性挂载，函数属性。
+    source_code: |
+      FunctionalObjectProperty( :hasAttribute )
+      ObjectPropertyRange( :hasAttribute :AttributeValue )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-05
+    name: relatedTo
+    alias: 关联于
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:relatedTo
+    summary: 弱关联，对称属性。
+    source_code: |
+      SymmetricObjectProperty( :relatedTo )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-06
+    name: dependsOn
+    alias: 依赖于
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:dependsOn
+    summary: 依赖关系，不设传递。
+    source_code: |
+      ObjectPropertyDomain( :dependsOn :Thing )
+      ObjectPropertyRange( :dependsOn :Thing )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-07
+    name: precedes
+    alias: 先于
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:precedes
+    summary: 事件时序先后关系。
+    source_code: |
+      TransitiveObjectProperty( :precedes )
+      ObjectPropertyDomain( :precedes :Event )
+      ObjectPropertyRange( :precedes :Event )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-08
+    name: hasIdentifier
+    alias: 具有标识
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: DataProperty 而非 ObjectProperty，应在 DP 层定义，不参与对象属性推理链。
+    entrypoint: lx:hasIdentifier
+    summary: 唯一标识。
+    source_code: |
+      FunctionalDataProperty( :hasIdentifier )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-09
+    name: classifiedAs
+    alias: 分类为
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 与 rdf:type/rdfs:subClassOf 语义重叠，由本体类层次结构处理，不作为独立谓词。
+    entrypoint: lx:classifiedAs
+    summary: 分类归属关系。
+    source_code: |
+      ObjectPropertyDomain( :classifiedAs :Thing )
+      ObjectPropertyRange( :classifiedAs :Category )
+    scopes:
+      - ontology
+      - relation
+  - id: L1-10
+    name: derivedFrom
+    alias: 派生自
+    layer: L1
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:derivedFrom
+    summary: 派生来源关系。
+    source_code: |
+      ObjectPropertyDomain( :derivedFrom :Thing )
+      ObjectPropertyRange( :derivedFrom :Thing )
+    scopes:
+      - ontology
+      - relation
+  - id: L2-01
+    name: belongsToOrg
+    alias: 归属组织
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:belongsToOrg
+    summary: 员工所属组织。
+    source_code: |
+      FunctionalObjectProperty( :belongsToOrg )
+      ObjectPropertyDomain( :belongsToOrg :Person )
+      ObjectPropertyRange( :belongsToOrg :Organization )
+    scopes:
+      - relation
+      - entity
+  - id: L2-02
+    name: managesOrg
+    alias: 管理组织
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:managesOrg
+    summary: 管理组织。
+    source_code: |
+      ObjectPropertyDomain( :managesOrg :Person )
+      ObjectPropertyRange( :managesOrg :Organization )
+    scopes:
+      - relation
+      - entity
+  - id: L2-03
+    name: reportsTo
+    alias: 汇报给
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:reportsTo
+    summary: 直接汇报关系（非传递）。
+    source_code: |
+      ObjectPropertyDomain( :reportsTo :Person )
+      ObjectPropertyRange( :reportsTo :Person )
+    scopes:
+      - relation
+      - entity
+  - id: L2-04
+    name: inReportingChainOf
+    alias: 在汇报链中
+    layer: L2
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:inReportingChainOf
+    summary: 汇报链传递闭包。
+    source_code: |
+      reportsTo(?x, ?y) -> inReportingChainOf(?x, ?y)
+      inReportingChainOf(?x, ?y) ^ inReportingChainOf(?y, ?z) -> inReportingChainOf(?x, ?z)
+    scopes:
+      - relation
+      - entity
+  - id: L2-05
+    name: memberOfTeam
+    alias: 属于团队
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:memberOfTeam
+    summary: 团队成员关系。
+    source_code: |
+      ObjectPropertyDomain( :memberOfTeam :Person )
+      ObjectPropertyRange( :memberOfTeam :Team )
+    scopes:
+      - relation
+      - entity
+  - id: L2-06
+    name: leadsTeam
+    alias: 负责团队
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:leadsTeam
+    summary: 团队负责人。
+    source_code: |
+      FunctionalObjectProperty( :leadsTeam )
+      ObjectPropertyDomain( :leadsTeam :Person )
+      ObjectPropertyRange( :leadsTeam :Team )
+    scopes:
+      - relation
+      - entity
+  - id: L2-07
+    name: memberOfProject
+    alias: 属于项目
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:memberOfProject
+    summary: 项目成员关系。
+    source_code: |
+      ObjectPropertyDomain( :memberOfProject :Person )
+      ObjectPropertyRange( :memberOfProject :Project )
+    scopes:
+      - relation
+      - entity
+  - id: L2-08
+    name: leadsProject
+    alias: 负责项目
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:leadsProject
+    summary: 项目负责人。
+    source_code: |
+      FunctionalObjectProperty( :leadsProject )
+      ObjectPropertyDomain( :leadsProject :Person )
+      ObjectPropertyRange( :leadsProject :Project )
+    scopes:
+      - relation
+      - entity
+  - id: L2-09
+    name: collaboratesWith
+    alias: 与其协作
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 对称弱关联，语义过泛，一期 OBAC 场景不需要。
+    entrypoint: lx:collaboratesWith
+    summary: 协作关系（对称）。
+    source_code: |
+      SymmetricObjectProperty( :collaboratesWith )
+    scopes:
+      - relation
+      - entity
+  - id: L2-10
+    name: ownsResource
+    alias: 拥有资源
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:ownsResource
+    summary: 资源所有关系。
+    source_code: |
+      ObjectPropertyDomain( :ownsResource :Agent )
+      ObjectPropertyRange( :ownsResource :Resource )
+    scopes:
+      - relation
+      - entity
+  - id: L2-11
+    name: createdBy
+    alias: 由其创建
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:createdBy
+    summary: 创建者关系。
+    source_code: |
+      FunctionalObjectProperty( :createdBy )
+      ObjectPropertyDomain( :createdBy :Resource )
+      ObjectPropertyRange( :createdBy :Person )
+    scopes:
+      - relation
+      - entity
+  - id: L2-12
+    name: assignedTo
+    alias: 指派给
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:assignedTo
+    summary: 任务指派关系。
+    source_code: |
+      ObjectPropertyDomain( :assignedTo :Task )
+      ObjectPropertyRange( :assignedTo :Person )
+    scopes:
+      - relation
+      - entity
+  - id: L2-13
+    name: servesCustomer
+    alias: 服务客户
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 业务特定关系，一期 OBAC 核心场景不需要。
+    entrypoint: lx:servesCustomer
+    summary: 服务客户关系。
+    source_code: |
+      ObjectPropertyRange( :servesCustomer :Customer )
+    scopes:
+      - relation
+      - entity
+  - id: L2-14
+    name: locatedInRegion
+    alias: 位于区域
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 地理归属场景一期不涉及，L1 locatedIn 已覆盖通用需求。
+    entrypoint: lx:locatedInRegion
+    summary: 区域归属关系。
+    source_code: |
+      ObjectPropertyRange( :locatedInRegion :Region )
+    scopes:
+      - relation
+      - entity
+  - id: L2-15
+    name: delegatedFrom
+    alias: 授权来源于
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 withinValidPeriod DP（时效性数据属性），DP 层一期不实现。
+    entrypoint: lx:delegatedFrom
+    summary: 授权来源关系。
+    source_code: |
+      ObjectPropertyDomain( :delegatedFrom :Person )
+      ObjectPropertyRange( :delegatedFrom :Person )
+    scopes:
+      - relation
+      - entity
+  - id: L2-16
+    name: hasRole
+    alias: 担任角色
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: active
+    entrypoint: lx:hasRole
+    summary: 人员与角色的绑定关系，L3/L4 推理的核心依赖。
+    source_code: |
+      ObjectPropertyDomain( :hasRole :Agent )
+      ObjectPropertyRange( :hasRole :Role )
+    scopes:
+      - relation
+      - entity
+  - id: L2-17
+    name: assignedScope
+    alias: 指派范围
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 供 L3-09 isAuditorOf 使用，审计场景一期不启用。
+    entrypoint: lx:assignedScope
+    summary: 角色或人员的数据范围指派。
+    source_code: |
+      ObjectPropertyDomain( :assignedScope :Agent )
+      ObjectPropertyRange( :assignedScope :Resource )
+    scopes:
+      - relation
+      - entity
+  - id: L2-18
+    name: backupBinding
+    alias: 备份绑定
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 供 L3-10 isBackupOf 使用，备份代理场景一期不启用。
+    entrypoint: lx:backupBinding
+    summary: 备份责任人绑定关系。
+    source_code: |
+      ObjectPropertyDomain( :backupBinding :Person )
+      ObjectPropertyRange( :backupBinding :Person )
+    scopes:
+      - relation
+      - entity
+  - id: L2-19
+    name: createsType
+    alias: 可创建类型
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 供 L4-03 canCreate 使用，创建权限场景依赖此关系，一期不启用。
+    entrypoint: lx:createsType
+    summary: 项目或角色允许创建的资源类型。
+    source_code: |
+      ObjectPropertyDomain( :createsType :Project )
+      ObjectPropertyRange( :createsType :ResourceType )
+    scopes:
+      - relation
+      - entity
+  - id: L2-20
+    name: taskInTeam
+    alias: 任务属于团队
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 供 L4-11 canAssign 使用，任务指派场景一期不启用。
+    entrypoint: lx:taskInTeam
+    summary: 任务与所属团队的关联关系。
+    source_code: |
+      ObjectPropertyDomain( :taskInTeam :Task )
+      ObjectPropertyRange( :taskInTeam :Team )
+    scopes:
+      - relation
+      - entity
+  - id: L3-01
+    name: isOwnerOf
+    alias: 是拥有者
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:isOwnerOf
+    summary: 所有权派生。
+    source_code: |
+      createdBy(?r, ?p) -> isOwnerOf(?p, ?r)
+    scopes:
+      - relation
+      - entity
+  - id: L3-02
+    name: isResponsibleFor
+    alias: 对其负责
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:isResponsibleFor
+    summary: 责任派生。
+    source_code: |
+      leadsProject(?p, ?proj) ^ partOf(?r, ?proj) -> isResponsibleFor(?p, ?r)
+    scopes:
+      - relation
+      - entity
+  - id: L3-03
+    name: isSupervisorOf
+    alias: 是其上级
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:isSupervisorOf
+    summary: 上级关系派生。
+    source_code: |
+      reportsTo(?emp, ?mgr) -> isSupervisorOf(?mgr, ?emp)
+      inReportingChainOf(?emp, ?mgr) -> isSupervisorOf(?mgr, ?emp)
+    scopes:
+      - relation
+      - entity
+  - id: L3-04
+    name: isDelegateOf
+    alias: 是其代理
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 withinValidPeriod DP（时效性数据属性），DP 层一期不实现。
+    entrypoint: lx:isDelegateOf
+    summary: 代理关系激活。
+    source_code: |
+      delegatedFrom(?p1, ?p2) ^ isActive(?p1, true) ^ withinValidPeriod(?p1) -> isDelegateOf(?p1, ?p2)
+    scopes:
+      - relation
+      - entity
+  - id: L3-05
+    name: isStakeholderOf
+    alias: 是其干系人
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:isStakeholderOf
+    summary: 利益相关方。
+    source_code: |
+      memberOfProject(?p, ?proj) ^ partOf(?r, ?proj) -> isStakeholderOf(?p, ?r)
+    scopes:
+      - relation
+      - entity
+  - id: L3-06
+    name: hasAuthorityOver
+    alias: 对其有管辖权
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:hasAuthorityOver
+    summary: 管辖权派生。
+    source_code: |
+      managesOrg(?exec, ?org) ^ belongsToOrg(?emp, ?org) -> hasAuthorityOver(?exec, ?emp)
+    scopes:
+      - relation
+      - entity
+  - id: L3-07
+    name: sharesContextWith
+    alias: 与其共享上下文
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:sharesContextWith
+    summary: 共享上下文关系。
+    source_code: |
+      belongsToOrg(?p1, ?org) ^ belongsToOrg(?p2, ?org) -> sharesContextWith(?p1, ?p2)
+    scopes:
+      - relation
+      - entity
+  - id: L3-08
+    name: isPeerOf
+    alias: 与其平级
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:isPeerOf
+    summary: 平级关系。
+    source_code: |
+      reportsTo(?p1, ?mgr) ^ reportsTo(?p2, ?mgr) -> isPeerOf(?p1, ?p2)
+    scopes:
+      - relation
+      - entity
+  - id: L3-09
+    name: isAuditorOf
+    alias: 是其审计人
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 assignedScope（L2-17 inactive），审计场景一期不启用。
+    entrypoint: lx:isAuditorOf
+    summary: 审计关系。
+    source_code: |
+      hasRole(?p, :AuditorRole) ^ partOf(?r, ?scope) ^ assignedScope(?p, ?scope) -> isAuditorOf(?p, ?r)
+    scopes:
+      - relation
+      - entity
+  - id: L3-10
+    name: isBackupOf
+    alias: 是其备份人
+    layer: L3
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 backupBinding（L2-18 inactive），备份代理场景一期不启用。
+    entrypoint: lx:isBackupOf
+    summary: 备份责任关系。
+    source_code: |
+      backupBinding(?p1, ?p2) ^ isActive(?p1, true) -> isBackupOf(?p1, ?p2)
+    scopes:
+      - relation
+      - entity
+  - id: L4-01
+    name: canView
+    alias: 可查看
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:canView
+    summary: 查看权限。
+    source_code: |
+      isOwnerOf(?p, ?r) -> canView(?p, ?r)
+      hasAuthorityOver(?p, ?owner) ^ createdBy(?r, ?owner) -> canView(?p, ?r)
+    scopes:
+      - entity
+      - relation
+  - id: L4-02
+    name: canEdit
+    alias: 可编辑
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:canEdit
+    summary: 编辑权限。
+    source_code: |
+      isOwnerOf(?p, ?r) ^ status(?r, "active") -> canEdit(?p, ?r)
+      SubObjectPropertyOf( :canEdit :canView )
+    scopes:
+      - entity
+      - relation
+  - id: L4-03
+    name: canCreate
+    alias: 可创建
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 createsType（L2-19 inactive）。
+    entrypoint: lx:canCreate
+    summary: 创建权限。
+    source_code: |
+      memberOfProject(?p, ?proj) ^ createsType(?proj, ?rt) -> canCreate(?p, ?rt)
+    scopes:
+      - entity
+      - relation
+  - id: L4-04
+    name: canDelete
+    alias: 可删除
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: active
+    entrypoint: lx:canDelete
+    summary: 删除权限。
+    source_code: |
+      isOwnerOf(?p, ?r) ^ status(?r, "draft") -> canDelete(?p, ?r)
+      SubObjectPropertyOf( :canDelete :canEdit )
+    scopes:
+      - entity
+      - relation
+  - id: L4-05
+    name: canApprove
+    alias: 可审批
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 amount/approvalLimit DP（审批额度数据属性），DP 层一期不实现。
+    entrypoint: lx:canApprove
+    summary: 审批权限，带额度阈值。
+    source_code: >
+      isResponsibleFor(?p, ?r) ^ amount(?r, ?a) ^ approvalLimit(?p, ?l) ^ swrlb:lessThanOrEqual(?a, ?l) ->
+      canApprove(?p, ?r)
+
+      isDelegateOf(?p1, ?p2) ^ canApprove(?p2, ?r) -> canApprove(?p1, ?r)
+
+      SubObjectPropertyOf( :canApprove :canView )
+    scopes:
+      - entity
+      - relation
+  - id: L4-06
+    name: canReject
+    alias: 可驳回
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 canApprove（L4-05 inactive）。
+    entrypoint: lx:canReject
+    summary: 驳回权限。
+    source_code: |
+      canApprove(?p, ?r) -> canReject(?p, ?r)
+      SubObjectPropertyOf( :canReject :canView )
+    scopes:
+      - entity
+      - relation
+  - id: L4-07
+    name: canExport
+    alias: 可导出
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 classificationLevel/clearanceLevel DP（密级数据属性），DP 层一期不实现。
+    entrypoint: lx:canExport
+    summary: 导出权限，遵循密级。
+    source_code: >
+      canView(?p, ?r) ^ classificationLevel(?r, ?lvl) ^ clearanceLevel(?p, ?cl) ^ swrlb:greaterThanOrEqual(?cl, ?lvl) ->
+      canExport(?p, ?r)
+
+      SubObjectPropertyOf( :canExport :canView )
+    scopes:
+      - entity
+      - relation
+  - id: L4-08
+    name: canShare
+    alias: 可分享
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 shareScopeAllowed DP，DP 层一期不实现。
+    entrypoint: lx:canShare
+    summary: 分享权限。
+    source_code: |
+      canView(?p, ?r) ^ shareScopeAllowed(?p, ?r) -> canShare(?p, ?r)
+      SubObjectPropertyOf( :canShare :canView )
+    scopes:
+      - entity
+      - relation
+  - id: L4-09
+    name: canDelegate
+    alias: 可转授权
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 canApprove（L4-05 inactive）；转授权场景一期不启用。
+    entrypoint: lx:canDelegate
+    summary: 转授权权限。
+    source_code: |
+      hasRole(?p, :ManagerRole) ^ canApprove(?p, ?perm) -> canDelegate(?p, ?perm)
+    scopes:
+      - entity
+      - relation
+  - id: L4-10
+    name: canAudit
+    alias: 可审计
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 isAuditorOf（L3-09 inactive）。
+    entrypoint: lx:canAudit
+    summary: 审计权限。
+    source_code: |
+      isAuditorOf(?p, ?r) -> canAudit(?p, ?r)
+    scopes:
+      - entity
+      - relation
+  - id: L4-11
+    name: canAssign
+    alias: 可指派
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 taskInTeam（L2-20 inactive）。
+    entrypoint: lx:canAssign
+    summary: 任务指派权限。
+    source_code: |
+      leadsTeam(?p, ?t) ^ taskInTeam(?task, ?t) -> canAssign(?p, ?task)
+    scopes:
+      - entity
+      - relation
+  - id: L4-12
+    name: canArchive
+    alias: 可归档
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 2.0.0
+    status: disabled
+    disabled_reason: 依赖 status DP（资源状态数据属性），DP 层一期不实现。
+    entrypoint: lx:canArchive
+    summary: 归档权限。
+    source_code: |
+      canEdit(?p, ?r) ^ status(?r, "closed") -> canArchive(?p, ?r)
+      SubObjectPropertyOf( :canArchive :canEdit )
+    scopes:
+      - entity
+      - relation
+  # ════════════════════════════════════════════════════════════════
+  # v3.0 新增：Agent / 组织结构 / 角色 谓词
+  # ════════════════════════════════════════════════════════════════
+  - id: L2-21
+    name: actsOnBehalfOf
+    alias: 代表行事
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:actsOnBehalfOf
+    summary: Agent 代表某个委托人（个人或企业）行事，Agent 权限不超过委托人。
+    source_code: |
+      FunctionalObjectProperty( :actsOnBehalfOf )
+      ObjectPropertyDomain( :actsOnBehalfOf :Agent )
+      ObjectPropertyRange( :actsOnBehalfOf :Participant )
+    scopes:
+      - relation
+      - entity
+  - id: L2-22
+    name: supervisedBy
+    alias: 受监管于
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:supervisedBy
+    summary: Agent 的人类监管者，负责审核 Agent 行为。
+    source_code: |
+      FunctionalObjectProperty( :supervisedBy )
+      ObjectPropertyDomain( :supervisedBy :Agent )
+      ObjectPropertyRange( :supervisedBy :Person )
+    scopes:
+      - relation
+      - entity
+  - id: L2-23
+    name: authenticatedBy
+    alias: 认证凭证为
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:authenticatedBy
+    summary: Agent 使用的身份认证凭证。
+    source_code: |
+      FunctionalObjectProperty( :authenticatedBy )
+      ObjectPropertyDomain( :authenticatedBy :Agent )
+      ObjectPropertyRange( :authenticatedBy :AgentCredential )
+    scopes:
+      - relation
+      - entity
+  - id: L2-24
+    name: delegatedPermissionScope
+    alias: 授权范围为
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:delegatedPermissionScope
+    summary: Agent 被授予的角色范围，定义其策略边界。
+    source_code: |
+      ObjectPropertyDomain( :delegatedPermissionScope :Agent )
+      ObjectPropertyRange( :delegatedPermissionScope :Role )
+    scopes:
+      - relation
+      - entity
+  - id: L2-25
+    name: belongsToDepartment
+    alias: 属于部门
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:belongsToDepartment
+    summary: 人员所属部门。
+    source_code: |
+      FunctionalObjectProperty( :belongsToDepartment )
+      ObjectPropertyDomain( :belongsToDepartment :Person )
+      ObjectPropertyRange( :belongsToDepartment :Department )
+    scopes:
+      - relation
+      - entity
+  - id: L2-26
+    name: departmentPartOf
+    alias: 部门隶属于
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:departmentPartOf
+    summary: 部门所属企业。
+    source_code: |
+      FunctionalObjectProperty( :departmentPartOf )
+      ObjectPropertyDomain( :departmentPartOf :Department )
+      ObjectPropertyRange( :departmentPartOf :Enterprise )
+    scopes:
+      - relation
+      - entity
+  - id: L2-27
+    name: parentDepartment
+    alias: 上级部门
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:parentDepartment
+    summary: 部门层级关系。
+    source_code: |
+      ObjectPropertyDomain( :parentDepartment :Department )
+      ObjectPropertyRange( :parentDepartment :Department )
+    scopes:
+      - relation
+      - entity
+  - id: L2-28
+    name: teamBelongsToDepartment
+    alias: 团队属于部门
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:teamBelongsToDepartment
+    summary: 团队所属部门。
+    source_code: |
+      FunctionalObjectProperty( :teamBelongsToDepartment )
+      ObjectPropertyDomain( :teamBelongsToDepartment :Team )
+      ObjectPropertyRange( :teamBelongsToDepartment :Department )
+    scopes:
+      - relation
+      - entity
+  - id: L2-29
+    name: roleAppliesTo
+    alias: 角色适用于
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:roleAppliesTo
+    summary: 角色的作用范围，指向可操作的实体。
+    source_code: |
+      ObjectPropertyDomain( :roleAppliesTo :Role )
+      ObjectPropertyRange( :roleAppliesTo :BusinessEntity )
+    scopes:
+      - relation
+      - entity
+  - id: L2-30
+    name: inheritsRole
+    alias: 继承角色
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.0.0
+    status: active
+    entrypoint: lx:inheritsRole
+    summary: 角色继承关系，传递属性。
+    source_code: |
+      TransitiveObjectProperty( :inheritsRole )
+      ObjectPropertyDomain( :inheritsRole :Role )
+      ObjectPropertyRange( :inheritsRole :Role )
+    scopes:
+      - relation
+      - entity

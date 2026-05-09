@@ -42,6 +42,7 @@ from ..users.store import UserStore
 from .admin import router as admin_router
 from .ontology import router as ontology_router
 from .pipeline import router as pipeline_router
+from .projects import router as projects_router
 from .sources import router as sources_router
 from .auth import HEADER_NAME, AuthError
 from .schemas import (
@@ -82,18 +83,31 @@ USERS_YAML_ENV = os.environ.get("USERS_YAML")
 def _default_tbox_path() -> Path:
     if TBOX_PATH_ENV:
         return Path(TBOX_PATH_ENV)
+    # 优先 ProjectRegistry 默认项目；回退到旧路径（向后兼容）
+    from ..projects import get_registry
+    p = get_registry().default()
+    if p is not None:
+        return p.tbox_path
     return _project_root() / "tests" / "蓝象工商数据0503.ttl"
 
 
 def _default_examples_dir() -> Path:
     if EXAMPLES_DIR_ENV:
         return Path(EXAMPLES_DIR_ENV)
+    from ..projects import get_registry
+    p = get_registry().default()
+    if p is not None and p.fewshot_dir is not None:
+        return p.fewshot_dir
     return _project_root() / "ontology" / "examples" / "business"
 
 
 def _default_obac_yaml_path() -> Path:
     if OBAC_YAML_ENV:
         return Path(OBAC_YAML_ENV)
+    from ..projects import get_registry
+    p = get_registry().default()
+    if p is not None and p.obac_path is not None:
+        return p.obac_path
     return _project_root() / "tests" / "obac_predicate_functions_builtin_v3.yaml"
 
 
@@ -254,6 +268,7 @@ def create_app() -> FastAPI:
     app.include_router(admin_router)
     app.include_router(ontology_router)
     app.include_router(pipeline_router)
+    app.include_router(projects_router)
     app.include_router(sources_router)
 
     # ---- /chat ----

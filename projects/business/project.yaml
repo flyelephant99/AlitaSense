@@ -1,0 +1,49 @@
+# AlitaSense Project Manifest · v1.0
+# ============================================================================
+# 项目（Project）= 本体 + R2RML 映射 + OBAC + few-shot + 业务别名 一整套配置
+# 一个 AlitaSense 实例可挂载多个项目，外部智能体通过 MCP / SDK 按 project_id 调用
+# ============================================================================
+
+id: business
+name: 蓝象工商数据
+version: 1.0.0
+description: |
+  蓝象工商企业数据问数项目。包含全国企业基本信息、股东、对外投资、招投标、
+  行政处罚、担保、融资、董监高等多源工商数据。基于 OWL 2 QL 本体（41 类 /
+  46 对象属性）+ R2RML 映射（28 TriplesMap）+ OBAC 权限规则。
+
+# 项目维护方
+maintainer: lanxiang-ai
+owner_email: noreply@lanxiang.com
+license: proprietary
+
+# 文件路径（相对于本 manifest 文件）
+tbox: tbox.ttl
+mapping: mapping.obda
+obac: obac.yaml
+fewshot_dir: few_shot
+aliases: aliases.yaml
+
+# 默认数据源（必须存在于 /sources 配置中）
+default_source: lanxiang_default
+
+# 能力声明（供外部 Agent 在 list_projects 时自检兼容性）
+capabilities:
+  - obda                   # OBDA 改写 (Ontop)
+  - obac                   # 基于本体的访问控制
+  - multihop               # 多跳查询（股权穿透等）
+  - chinese_ontology       # 本体含中文标签
+
+# 本体统计（每次重新加载时由 Core 自动刷新；此处为人类可读初始值）
+stats:
+  classes: 41
+  object_properties: 46
+  data_properties: 246
+  triples_maps: 28
+  derived_views: 4
+
+# 演示用 reference UI（仅 v1，未来移除或迁到独立 demo 应用）
+reference_ui:
+  enabled: true
+  routes: [/, /pipeline, /ontology, /admin]
+  disclaimer: 这是 v1 工商域参考实现，仅作演示。底座对外能力请用 MCP/SDK + project_id=business 调用。

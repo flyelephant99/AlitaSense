@@ -300,16 +300,16 @@ _cache: dict[str, Any] = {}
 
 
 def _obda_path() -> Path:
-    # 多路径回退：env > docker /app/ontop > repo apps/ontop
+    # 优先级：env > ProjectRegistry 默认项目 > docker /app/ontop > repo apps/ontop（旧）
     env = os.environ.get("ONTOP_MAPPING_FILE")
     if env and Path(env).exists():
         return Path(env)
-    candidates = [
-        Path("/app/ontop/mapping.obda"),  # docker
-    ]
+    from ..projects import get_registry
+    p = get_registry().default()
+    if p is not None and p.mapping_path.exists():
+        return p.mapping_path
+    candidates = [Path("/app/ontop/mapping.obda")]
     here = Path(__file__).resolve()
-    # 在 repo 中向上找：apps/agent/src/alita_sense/api/pipeline.py
-    # parents[0]=api parents[1]=alita_sense parents[2]=src parents[3]=agent parents[4]=apps parents[5]=root
     for n in range(3, 8):
         try:
             candidates.append(here.parents[n] / "apps" / "ontop" / "mapping.obda")
@@ -318,7 +318,6 @@ def _obda_path() -> Path:
     for c in candidates:
         if c.exists():
             return c
-    # 最后回退（不存在也返回，让调用方自行处理）
     return Path("/app/ontop/mapping.obda")
 
 

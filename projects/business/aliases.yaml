@@ -1,0 +1,72 @@
+# 业务别名 · 自然语言常用说法 → 本体精确语义
+# ============================================================================
+# 让 LLM 在生成 SPARQL 时把口语化表述映射回精确的类/属性/枚举值
+# 由 Schema Summarizer 在 prompt 中把这些别名作为补充上下文喂给 LLM
+# ============================================================================
+
+# 类别名（同义词）
+class_aliases:
+  Enterprise:
+    - 公司
+    - 企业
+    - 法人
+    - 法人主体
+  Person:
+    - 自然人
+    - 个人
+    - 人员
+  Shareholder:
+    - 股东
+    - 出资方
+  企业股东:
+    - 股东
+    - 持股方
+  AdministrativePenalty:
+    - 行政处罚
+    - 处罚
+  BiddingInfo:
+    - 招投标
+    - 中标信息
+    - 投标记录
+  EnterpriseFundingInfo:
+    - 融资记录
+    - 融资轮次
+  EnterpriseOutboundInvestment:
+    - 对外投资
+    - 投资记录
+  GuaranteeInfo:
+    - 担保
+    - 担保关系
+
+# 业务规则别名（更复杂的语义解析）
+semantic_rules:
+  - phrase: 科技公司
+    expansion: 行业 IN (互联网, 人工智能, 软件开发, 信息技术服务, 计算机服务)
+    description: "「科技公司」按行业分类展开为多个具体行业枚举"
+
+  - phrase: 头部公司
+    expansion: 注册资本 ≥ 1 亿 OR 员工数 ≥ 1000
+    description: "「头部公司」需澄清：按注册资本还是员工数？v1 走澄清路径"
+    needs_clarification: true
+
+  - phrase: 上市公司
+    expansion: 企业类型 IN (股份有限公司, 上市股份公司) AND 上市状态 = 已上市
+    description: "「上市公司」按企业类型 + 上市状态联合判断"
+
+# 单位别名
+unit_aliases:
+  亿元: 100000000
+  千万: 10000000
+  百万: 1000000
+  万元: 10000
+  亿: 100000000
+  万: 10000
+
+# 时间别名（相对 → 绝对，由 Agent 在请求时即时计算）
+time_aliases:
+  - phrase: 近三年
+    expansion: "[NOW - 3 years, NOW]"
+  - phrase: 今年
+    expansion: "[YEAR_START, NOW]"
+  - phrase: 上一财年
+    expansion: "[LAST_YEAR_START, LAST_YEAR_END]"
