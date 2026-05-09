@@ -302,7 +302,7 @@ class TestPatcherIntegration:
         result = patch_sparql(
             original,
             library=real_obac_library,
-            permission_verb="canView",
+            permission_verbs="canView",
             agent_iri=finance.agent_iri,
             resource_var="e",
             masked_predicates=finance.masked_predicates(),
@@ -327,7 +327,7 @@ class TestPatcherIntegration:
         result = patch_sparql(
             original,
             library=real_obac_library,
-            permission_verb="canView",
+            permission_verbs="canView",
             agent_iri=admin.agent_iri,
             resource_var="e",
             masked_predicates=admin.masked_predicates(),

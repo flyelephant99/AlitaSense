@@ -1,9 +1,21 @@
 spec_id: LX-OBAC-SPEC-001
-spec_version: v3.0
-generated_at: '2026-05-04'
-source_doc: 蓝象 OBAC 本体动词设计规范 v3.0.md
+spec_version: v3.1
+generated_at: '2026-05-09'
+source_doc: 蓝象 OBAC 本体动词设计规范 v3.1.md (a.k.a. spec.obac.v2.md)
 namespace: http://lanxiang.com/obac/ontology/v1#
 changelog:
+  - version: v3.1
+    date: '2026-05-09'
+    changes:
+      - "L4: 激活 canCreate/canExport/canDelegate/canAudit（M-OBAC2.1 · spec.obac.v2.md §4.1）"
+      - "L4-09 canDelegate body 重定义为 arity-2 简化版（actsOnBehalfOf + DelegatorRole 派生），原 v3 'canApprove 委托' 窄语义延 v2.5"
+      - "L4-01 canView body 增加 部门继承析取分支（依赖 belongsToDepartment + departmentInScope/PG-CTE，由 M-OBAC2.2 落地视图）"
+      - "L4-01 canView body 增加 Agent 委托链分支（actsOnBehalfOf + delegatedPermissionScope + roleAppliesTo · spec.md §11.4.2）"
+      - "L2: 激活 createsType (L2-19) / assignedScope (L2-17) 以解锁 canCreate / canAudit 链"
+      - "L3: 激活 isAuditorOf (L3-09) 以解锁 canAudit"
+      - "L2: 新增 subscribesTo (L2-31) / hasSubscriptionScope (L2-32) 占位（TBox 扩展由 M-OBAC2.2 完成）"
+      - "L4: 新增 canSubscribe (L4-13)，企查查订阅变更场景核心动词"
+      - "顶层新增 deny_rules section (DENY-01 idcard mask, DENY-02 phone mask)"
   - version: v3.0
     date: '2026-05-04'
     changes:
@@ -17,6 +29,26 @@ changelog:
       - "L2: 新增 hasRole/assignedScope/backupBinding/createsType/taskInTeam；collaboratesWith/servesCustomer/locatedInRegion/delegatedFrom 设为 inactive"
       - "L3: isDelegateOf/isAuditorOf/isBackupOf 设为 inactive（依赖未启用 L2 或 DP）"
       - "L4: canCreate/canApprove/canReject/canExport/canShare/canDelegate/canAudit/canAssign/canArchive 设为 inactive（依赖未启用 L2 或 DP）"
+
+# OBAC v2 新增：deny rules · 任何 canX(?p, ?r) 注入时自动追加 FILTER NOT EXISTS { <denyX pattern> }
+# deny 优先级最高，与 allow 规则冲突时 deny 胜出（spec.obac.v2.md §5.3）。
+# rule body 是单行 SWRL Horn，head 为 deny<Verb>(?subject, ?resource)，body atom 限定基本谓词 + builtins。
+deny_rules:
+  - id: DENY-01
+    summary: 临时工不得查看薪资类资源（等保 PII 合规）
+    applies_to: canView
+    mask_pattern: default
+    # rule body 用 SWRL 单参类成员断言 :SalaryRecord(?r) → 编译为 ?r rdf:type :SalaryRecord
+    rule: |
+      hasRole(?p, :TempStaffRole) ^ :SalaryRecord(?r) -> denyView(?p, ?r)
+  - id: DENY-02
+    summary: 持有 CrossDomainAgentRole 的 Agent 不得审计任何资源（防外联越权）
+    applies_to: canAudit
+    mask_pattern: default
+    # arity-1 head：deny 与 resource 无关，仅对 subject 生效
+    rule: |
+      hasRole(?a, :CrossDomainAgentRole) -> denyAudit(?a)
+
 predicate_functions:
   - id: L1-01
     name: partOf
@@ -475,9 +507,9 @@ predicate_functions:
     syntax: owl_axiom
     openllet_profile: OWL2-RL
     language: OWL2
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 供 L3-09 isAuditorOf 使用，审计场景一期不启用。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
     entrypoint: lx:assignedScope
     summary: 角色或人员的数据范围指派。
     source_code: |
@@ -511,9 +543,9 @@ predicate_functions:
     syntax: owl_axiom
     openllet_profile: OWL2-RL
     language: OWL2
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 供 L4-03 canCreate 使用，创建权限场景依赖此关系，一期不启用。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
     entrypoint: lx:createsType
     summary: 项目或角色允许创建的资源类型。
     source_code: |
@@ -677,9 +709,9 @@ predicate_functions:
     syntax: owl_swrl
     openllet_profile: SWRL
     language: SWRL
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 依赖 assignedScope（L2-17 inactive），审计场景一期不启用。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
     entrypoint: lx:isAuditorOf
     summary: 审计关系。
     source_code: |
@@ -711,13 +743,19 @@ predicate_functions:
     syntax: owl_swrl
     openllet_profile: SWRL
     language: SWRL
-    version: 2.0.0
+    version: 3.1.0
     status: active
     entrypoint: lx:canView
-    summary: 查看权限。
+    summary: 查看权限（v3.1 扩展：部门继承 + Agent 委托链）。
     source_code: |
+      # === v3 原分支（保留）===
       isOwnerOf(?p, ?r) -> canView(?p, ?r)
       hasAuthorityOver(?p, ?owner) ^ createdBy(?r, ?owner) -> canView(?p, ?r)
+      isStakeholderOf(?p, ?r) -> canView(?p, ?r)
+      # === v3.1 新增：部门继承分支（departmentInScope 走 PG 递归 CTE，M-OBAC2.2 落地） ===
+      belongsToDepartment(?p, ?d_p) ^ belongsToDepartment(?r, ?d_r) ^ departmentInScope(?d_p, ?d_r) -> canView(?p, ?r)
+      # === v3.1 新增：Agent 委托链分支（spec.md §11.4.2） ===
+      actsOnBehalfOf(?a, ?owner) ^ canView(?owner, ?r) ^ delegatedPermissionScope(?a, ?role) ^ roleAppliesTo(?role, ?r) -> canView(?a, ?r)
     scopes:
       - entity
       - relation
@@ -745,11 +783,11 @@ predicate_functions:
     syntax: owl_swrl
     openllet_profile: SWRL
     language: SWRL
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 依赖 createsType（L2-19 inactive）。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
     entrypoint: lx:canCreate
-    summary: 创建权限。
+    summary: 创建权限（项目成员可在所属项目下创建已声明类型的资源）。
     source_code: |
       memberOfProject(?p, ?proj) ^ createsType(?proj, ?rt) -> canCreate(?p, ?rt)
     scopes:
@@ -819,11 +857,14 @@ predicate_functions:
     syntax: owl_swrl
     openllet_profile: SWRL
     language: SWRL
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 依赖 classificationLevel/clearanceLevel DP（密级数据属性），DP 层一期不实现。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
+    pending_tbox_extension:
+      - "classificationLevel (xsd:integer 1..5, 资源密级 - GB/T 22240) → M-OBAC2.2"
+      - "clearanceLevel (xsd:integer 1..5, 人/Agent 净空等级) → M-OBAC2.2"
     entrypoint: lx:canExport
-    summary: 导出权限，遵循密级。
+    summary: 导出权限，按 5 级密级（GB/T 22240）做净空校验；TBox 扩展未到位前 lint 抛 WARN。
     source_code: >
       canView(?p, ?r) ^ classificationLevel(?r, ?lvl) ^ clearanceLevel(?p, ?cl) ^ swrlb:greaterThanOrEqual(?cl, ?lvl) ->
       canExport(?p, ?r)
@@ -852,18 +893,26 @@ predicate_functions:
       - relation
   - id: L4-09
     name: canDelegate
-    alias: 可转授权
+    alias: 可委派
     layer: L4
     syntax: owl_swrl
     openllet_profile: SWRL
     language: SWRL
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 依赖 canApprove（L4-05 inactive）；转授权场景一期不启用。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
+    redefined_in: v3.1
+    redefined_reason: |
+      v3 原 body (hasRole ManagerRole ^ canApprove → canDelegate ?perm) 是"委托审批权"窄语义，
+      与 spec.md §11.1 "Agent 有效权限 = 委托人权限 ∩ Agent 策略范围" 不一致。
+      v3.1 重定义为 arity-2 简化版：canDelegate(?owner, ?agent) 表示 owner 可任命 agent 为代理；
+      具体动词级授权走 AgentCredential.grants_actions enum 字段。
+      高 arity 精细动词级委托（owner/agent/verb/resource）延 v2.5 (DelegationGrant 类 reify)。
     entrypoint: lx:canDelegate
-    summary: 转授权权限。
+    summary: 委派权限（arity-2 简化版，spec.obac.v2.md §4.3）。
     source_code: |
-      hasRole(?p, :ManagerRole) ^ canApprove(?p, ?perm) -> canDelegate(?p, ?perm)
+      # owner 持有 DelegatorRole 或继承之，并已通过 actsOnBehalfOf 关联 agent → 可委派
+      actsOnBehalfOf(?agent, ?owner) ^ hasRole(?owner, ?role) ^ inheritsRole(?role, :DelegatorRole) -> canDelegate(?owner, ?agent)
     scopes:
       - entity
       - relation
@@ -874,11 +923,11 @@ predicate_functions:
     syntax: owl_swrl
     openllet_profile: SWRL
     language: SWRL
-    version: 2.0.0
-    status: disabled
-    disabled_reason: 依赖 isAuditorOf（L3-09 inactive）。
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
     entrypoint: lx:canAudit
-    summary: 审计权限。
+    summary: 审计权限（合规闭环，依赖 L3-09 isAuditorOf）。
     source_code: |
       isAuditorOf(?p, ?r) -> canAudit(?p, ?r)
     scopes:
@@ -1097,5 +1146,77 @@ predicate_functions:
       ObjectPropertyDomain( :inheritsRole :Role )
       ObjectPropertyRange( :inheritsRole :Role )
     scopes:
+      - relation
+      - entity
+
+  # ════════════════════════════════════════════════════════════════
+  # v3.1 新增：订阅相关 L2 谓词（spec.obac.v2.md §4.4）
+  # TBox 扩展（SubscriptionRecord 类 + subscriptionType/startDate/endDate 数据属性）
+  # 由 M-OBAC2.2 落地；本批次仅声明 ObjectProperty 占位，状态 active。
+  # ════════════════════════════════════════════════════════════════
+  - id: L2-31
+    name: subscribesTo
+    alias: 订阅
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
+    entrypoint: lx:subscribesTo
+    summary: Participant 订阅 SubscriptionRecord（企业变更/股东变更/法律风险订阅）。
+    source_code: |
+      ObjectPropertyDomain( :subscribesTo :Participant )
+      ObjectPropertyRange( :subscribesTo :SubscriptionRecord )
+    scopes:
+      - relation
+      - entity
+  - id: L2-32
+    name: hasSubscriptionScope
+    alias: 订阅范围
+    layer: L2
+    syntax: owl_axiom
+    openllet_profile: OWL2-RL
+    language: OWL2
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
+    entrypoint: lx:hasSubscriptionScope
+    summary: SubscriptionRecord 覆盖的资源（订阅作用对象）。
+    source_code: |
+      ObjectPropertyDomain( :hasSubscriptionScope :SubscriptionRecord )
+      ObjectPropertyRange( :hasSubscriptionScope :Resource )
+    scopes:
+      - relation
+      - entity
+
+  # ════════════════════════════════════════════════════════════════
+  # v3.1 新增：L4-13 canSubscribe（企查查订阅变更场景核心动词）
+  # spec.obac.v2.md §4.4
+  # ════════════════════════════════════════════════════════════════
+  - id: L4-13
+    name: canSubscribe
+    alias: 可订阅
+    layer: L4
+    syntax: owl_swrl
+    openllet_profile: SWRL
+    language: SWRL
+    version: 3.1.0
+    status: active
+    activated_in: v3.1
+    pending_tbox_extension:
+      - "SubscriptionRecord 类（M-OBAC2.2）"
+      - "subscriptionType / startDate / endDate 数据属性（M-OBAC2.2）"
+    entrypoint: lx:canSubscribe
+    summary: |
+      Agent 可订阅资源变更：需先持有 canView，且订阅记录在有效期内。
+      ?today 由 patcher 注入时绑定为 xsd:date(NOW())。
+    source_code: |
+      canView(?p, ?r) ^ subscribesTo(?p, ?sub) ^ hasSubscriptionScope(?sub, ?r) ^ startDate(?sub, ?start) ^ endDate(?sub, ?end) ^ swrlb:greaterThanOrEqual(?today, ?start) ^ swrlb:lessThanOrEqual(?today, ?end) -> canSubscribe(?p, ?r)
+      SubObjectPropertyOf( :canSubscribe :canView )
+    scopes:
+      - business_data
+      - enterprise_change
       - relation
       - entity

@@ -1,4 +1,4 @@
-.PHONY: help install lint test demo dev-agent dev-web sync-ontology clean project-pack project-list
+.PHONY: help install lint test demo dev-agent dev-web sync-ontology lint-obac clean project-pack project-list
 
 # Ontop mapping 片段（M1.08）
 include apps/ontop/Makefile-syncmappings
@@ -8,7 +8,8 @@ help:
 	@echo "AlitaSense — 命令速览"
 	@echo ""
 	@echo "  make install          - 安装 Python + Node 依赖"
-	@echo "  make sync-ontology    - 把 tests/ 下用户输入 → ontology/ production 路径"
+	@echo "  make sync-ontology    - 把 tests/ 下用户输入 → ontology/ + 跑 OBAC lint（M-OBAC2.1）"
+	@echo "  make lint-obac        - 仅跑 OBAC policy lint（不复制文件）"
 	@echo "  make lint             - Ruff + mypy + ESLint"
 	@echo "  make test             - pytest + vitest"
 	@echo "  make demo             - docker compose up -d --wait"
@@ -23,10 +24,22 @@ install:
 	cd apps/agent && uv sync --extra dev
 	cd apps/web && pnpm install
 
-sync-ontology:
+sync-ontology: lint-obac
 	@mkdir -p ontology/tbox ontology/obac
 	@cp -v tests/蓝象工商数据0503.ttl ontology/tbox/lanxiang_business_0503.ttl 2>/dev/null || true
 	@cp -v tests/obac_predicate_functions_builtin_v3.yaml ontology/obac/ 2>/dev/null || true
+
+# ─── OBAC Policy Lint · M-OBAC2.1 (spec.obac.v2.md §3.4) ──────────────────
+# 解析 OBAC YAML，做 schema/链式失活/不可达/零绑定 检查 +
+# 子属性闭包预计算 + 策略指纹生成。
+# 输出到 ontology/derived/{policy_lint_report.md, l4_subprop_closure.json, policy_fingerprint.txt}
+# 任何 ERROR 直接 fail；WARN/INFO 不阻断但显式打印。
+lint-obac:
+	@mkdir -p ontology/derived
+	@cd apps/agent && uv run python scripts/lint_obac.py \
+		--yaml ../../tests/obac_predicate_functions_builtin_v3.yaml \
+		--tbox ../../tests/蓝象工商数据0503.ttl \
+		--out-dir ../../ontology/derived
 
 lint:
 	cd apps/agent && uv run ruff check . && uv run mypy --strict src

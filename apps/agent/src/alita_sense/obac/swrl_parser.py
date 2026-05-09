@@ -206,10 +206,11 @@ _OWL_AXIOM_RE = re.compile(
 # Atom / 规则正则
 # ============================================================================
 
-# predicate 名：可有 prefix（含中文字符）；用 \w 兼容 Unicode
+# predicate 名：可有 prefix（含中文字符）；用 \w 兼容 Unicode。
+# v3.1：允许空前缀形式 :LocalName（OBAC 默认命名空间），用于类成员断言如 :SalaryRecord(?r)。
 _ATOM_RE = re.compile(
     r"^\s*"
-    r"(?P<pred>(?:[\w\-]+:)?[\w\-]+)"
+    r"(?P<pred>(?:[\w\-]*:)?[\w\-]+)"
     r"\s*\(\s*(?P<args>.*?)\s*\)\s*$",
     re.UNICODE,
 )
@@ -219,12 +220,21 @@ _ATOM_RE = re.compile(
 # Public API
 # ============================================================================
 
-def parse(source_code: str, *, strict: bool = False) -> ParseResult:
+def parse(
+    source_code: str,
+    *,
+    strict: bool = False,
+    validate_safety: bool = True,
+) -> ParseResult:
     """解析 source_code 文本（可含混合 SWRL 规则 + OWL 公理）。
 
     Args:
         source_code: 原始多行文本
         strict: True 时第一处错误即抛 SWRLParseError；False 时累积所有错
+        validate_safety: True (默认) 强制 Horn safety（head 变量必须在 body 绑定）。
+            False 用于 deny rule body 编译，允许 head 含 ?subject/?resource 等
+            外部绑定占位变量（M-OBAC2.4 spec.obac.v2.md §5.3）。
+            list-builtin / head-not-builtin 检查仍开启。
 
     Returns:
         ParseResult，含 rules / axioms / errors 三集合
@@ -236,7 +246,7 @@ def parse(source_code: str, *, strict: bool = False) -> ParseResult:
             continue
 
         try:
-            _dispatch_line(stripped, lineno, result)
+            _dispatch_line(stripped, lineno, result, validate_safety=validate_safety)
         except SWRLParseError as e:
             err = ParseError(line_no=lineno, line=stripped, message=str(e))
             if strict:
@@ -246,7 +256,13 @@ def parse(source_code: str, *, strict: bool = False) -> ParseResult:
     return result
 
 
-def _dispatch_line(line: str, lineno: int, result: ParseResult) -> None:
+def _dispatch_line(
+    line: str,
+    lineno: int,
+    result: ParseResult,
+    *,
+    validate_safety: bool = True,
+) -> None:
     """决定 line 走 SWRL 规则路径还是 OWL 公理路径。"""
     # OWL 公理：以已知 keyword 开头
     m = _OWL_AXIOM_RE.match(line)
@@ -262,7 +278,7 @@ def _dispatch_line(line: str, lineno: int, result: ParseResult) -> None:
     arrow_pos = _find_top_level_arrow(line)
     if arrow_pos is not None:
         rule = _parse_rule(line, arrow_pos)
-        _validate_rule(rule)
+        _validate_rule(rule, check_safety=validate_safety)
         result.rules.append(rule)
         return
 
@@ -412,7 +428,7 @@ def _is_valid_var_name(name: str) -> bool:
 # Validation
 # ============================================================================
 
-def _validate_rule(rule: SWRLRule) -> None:
+def _validate_rule(rule: SWRLRule, *, check_safety: bool = True) -> None:
     # 拒绝 list builtins
     for atom in rule.body:
         if atom.predicate in LIST_BUILTINS:
@@ -431,11 +447,13 @@ def _validate_rule(rule: SWRLRule) -> None:
         )
 
     # Horn safety：head 变量必须在 body 中绑定
-    free = rule.free_variables
-    if free:
-        raise SWRLParseError(
-            f"unsafe rule: head variables {sorted(free)} not bound in body"
-        )
+    # 关掉 check_safety 用于 deny rule（head 变量由 patcher 外部绑定）
+    if check_safety:
+        free = rule.free_variables
+        if free:
+            raise SWRLParseError(
+                f"unsafe rule: head variables {sorted(free)} not bound in body"
+            )
 
 
 # ============================================================================

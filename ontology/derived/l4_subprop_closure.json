@@ -1,0 +1,28 @@
+{
+  "canApprove": [
+    "canView"
+  ],
+  "canArchive": [
+    "canEdit",
+    "canView"
+  ],
+  "canDelete": [
+    "canEdit",
+    "canView"
+  ],
+  "canEdit": [
+    "canView"
+  ],
+  "canExport": [
+    "canView"
+  ],
+  "canReject": [
+    "canView"
+  ],
+  "canShare": [
+    "canView"
+  ],
+  "canSubscribe": [
+    "canView"
+  ]
+}

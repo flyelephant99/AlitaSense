@@ -1,0 +1,1299 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>AlitaSense · OBAC v2 · 权限管理 Mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Noto+Serif+SC:wght@400;600;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  /* ====== DESIGN TOKENS (与 ui_v1.html 保持一致) ====== */
+  :root, html[data-theme="dark"] {
+    --bg-void:#06070D; --bg-near:#0B0D17; --bg-card:#11141F; --bg-elev:#161A28;
+    --bg-glass:rgba(17,20,31,0.6); --bg-side:rgba(11,13,23,0.92); --bg-code:#050609;
+    --border-faint:rgba(255,255,255,0.06); --border-base:rgba(255,255,255,0.10); --border-strong:rgba(255,255,255,0.18);
+    --text-primary:#F0F3FA; --text-secondary:#A8B0C2; --text-tertiary:#6B7385; --text-faint:#4A5263;
+    --ambient-opacity:1;
+    --grad-aurora:linear-gradient(135deg,#4DD6FF 0%,#8B5CF6 100%);
+    --grad-hero:linear-gradient(135deg,#4DD6FF 0%,#8B5CF6 50%,#E879F9 100%);
+  }
+  html[data-theme="light"] {
+    --bg-void:#F4F6FB; --bg-near:#ECF0F7; --bg-card:#FFFFFF; --bg-elev:#F8FAFD;
+    --bg-glass:rgba(255,255,255,0.75); --bg-side:rgba(248,250,253,0.92); --bg-code:#0F172A;
+    --border-faint:rgba(11,13,23,0.06); --border-base:rgba(11,13,23,0.10); --border-strong:rgba(11,13,23,0.18);
+    --text-primary:#0B0D17; --text-secondary:#475569; --text-tertiary:#64748B; --text-faint:#94A3B8;
+    --ambient-opacity:0.45;
+  }
+  :root {
+    --cyan:#4DD6FF; --cyan-deep:#1A8FB8; --violet:#8B5CF6; --violet-deep:#6D28D9; --magenta:#E879F9;
+    --emerald:#34D399; --amber:#FBBF24; --rose:#FB7185;
+    --glow-cyan:0 0 40px rgba(77,214,255,0.35); --glow-violet:0 0 40px rgba(139,92,246,0.35);
+    --font-display:'Space Grotesk','Noto Serif SC',sans-serif;
+    --font-serif:'Noto Serif SC',serif;
+    --font-mono:'JetBrains Mono','SF Mono',monospace;
+    --font-sans:'Inter','PingFang SC',sans-serif;
+    --radius-sm:6px; --radius:10px; --radius-lg:16px; --radius-xl:24px;
+  }
+
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{background:var(--bg-void);color:var(--text-primary);font-family:var(--font-sans);font-size:13.5px;line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden;transition:background 240ms,color 240ms}
+  ::-webkit-scrollbar{width:8px;height:8px}::-webkit-scrollbar-track{background:transparent}
+  ::-webkit-scrollbar-thumb{background:rgba(127,127,127,0.2);border-radius:4px}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(127,127,127,0.4)}
+  button{font-family:inherit;color:inherit;border:none;background:none;cursor:pointer}
+  a{color:inherit;text-decoration:none}
+
+  /* ====== AMBIENT ====== */
+  .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:var(--ambient-opacity);
+    background:radial-gradient(ellipse at 18% 0%,rgba(139,92,246,0.18),transparent 50%),
+               radial-gradient(ellipse at 82% 30%,rgba(77,214,255,0.12),transparent 50%),
+               radial-gradient(ellipse at 50% 100%,rgba(232,121,249,0.08),transparent 60%);
+    transition:opacity 280ms}
+  html[data-theme="light"] .ambient{
+    background:radial-gradient(ellipse at 15% 0%,rgba(139,92,246,0.10),transparent 50%),
+               radial-gradient(ellipse at 85% 30%,rgba(77,214,255,0.10),transparent 50%)}
+  .ambient::before{content:'';position:absolute;inset:0;
+    background-image:linear-gradient(rgba(127,127,127,0.05) 1px,transparent 1px),
+                     linear-gradient(90deg,rgba(127,127,127,0.05) 1px,transparent 1px);
+    background-size:60px 60px;
+    mask-image:radial-gradient(ellipse at center,black 20%,transparent 80%)}
+
+  /* ====== TOP BAR ====== */
+  .top{position:sticky;top:0;z-index:50;background:rgba(6,7,13,0.80);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border-faint);padding:12px 28px;display:flex;align-items:center;gap:14px;position:relative;z-index:100}
+  html[data-theme="light"] .top{background:rgba(244,246,251,0.80)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-mark{width:32px;height:32px;border-radius:9px;background:var(--grad-aurora);display:grid;place-items:center;font-family:var(--font-serif);font-weight:900;font-size:15px;color:white;box-shadow:var(--glow-violet);position:relative}
+  .brand-mark::after{content:'';position:absolute;inset:-2px;border-radius:11px;background:var(--grad-aurora);opacity:0.3;filter:blur(10px);z-index:-1}
+  .brand-text{display:flex;flex-direction:column;line-height:1.1}
+  .brand-name{font-family:var(--font-serif);font-weight:600;font-size:14px;letter-spacing:0.02em}
+  .brand-tag{font-family:var(--font-mono);font-size:9.5px;color:var(--text-tertiary);letter-spacing:0.12em;margin-top:3px}
+
+  .nav{display:flex;gap:2px;margin-left:36px}
+  .nav-btn{padding:8px 14px;border-radius:8px;font-size:12.5px;color:var(--text-secondary);font-weight:500;display:inline-flex;align-items:center;gap:8px;border:1px solid transparent;transition:all 150ms}
+  .nav-btn:hover{color:var(--text-primary);background:rgba(127,127,127,0.06)}
+  .nav-btn.active{color:var(--cyan);background:linear-gradient(90deg,rgba(77,214,255,0.10),rgba(139,92,246,0.06));border-color:rgba(139,92,246,0.20)}
+  .nav-btn .badge{font-family:var(--font-mono);font-size:10px;padding:1px 6px;border-radius:999px;background:rgba(127,127,127,0.10);color:var(--text-tertiary)}
+  .nav-btn.active .badge{background:rgba(139,92,246,0.18);color:var(--violet)}
+  .nav-btn svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2}
+
+  .top-meta{margin-left:auto;display:flex;align-items:center;gap:12px}
+  .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:rgba(77,214,255,0.06);border:1px solid rgba(77,214,255,0.15);font-family:var(--font-mono);font-size:10.5px;color:var(--text-secondary);letter-spacing:0.05em}
+  .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--emerald);box-shadow:0 0 8px var(--emerald)}
+  .theme-toggle{padding:6px 10px;border-radius:8px;background:rgba(127,127,127,0.06);border:1px solid var(--border-faint);font-size:11.5px;color:var(--text-secondary);display:inline-flex;align-items:center;gap:6px;transition:all 150ms}
+  .theme-toggle:hover{border-color:var(--border-strong)}
+  .theme-toggle svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+  .user{display:flex;align-items:center;gap:8px;padding:4px 12px 4px 4px;border-radius:999px;background:rgba(127,127,127,0.05);border:1px solid var(--border-base)}
+  .user-avatar{width:24px;height:24px;border-radius:50%;background:var(--grad-aurora);color:white;display:grid;place-items:center;font-size:10px;font-weight:700}
+  .user-name{font-size:12px;color:var(--text-primary);font-weight:500}
+  .user-role{font-family:var(--font-mono);font-size:9.5px;color:var(--violet);letter-spacing:0.05em;padding:2px 6px;border-radius:4px;background:rgba(139,92,246,0.12)}
+
+  /* ====== VIEWS ====== */
+  .views{position:relative;z-index:2;min-height:calc(100vh - 57px)}
+  .view{display:none;padding:20px 28px 60px}
+  .view.active{display:block}
+  .view-head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:18px;gap:18px;flex-wrap:wrap}
+  .view-title{font-family:var(--font-display);font-size:22px;font-weight:600;letter-spacing:-0.01em}
+  .view-sub{margin-top:6px;font-size:12.5px;color:var(--text-tertiary);font-family:var(--font-mono);letter-spacing:0.04em}
+  .view-actions{display:flex;gap:8px}
+  .btn{padding:7px 14px;border-radius:8px;font-size:12.5px;font-weight:500;color:var(--text-secondary);border:1px solid var(--border-base);background:rgba(127,127,127,0.04);transition:all 150ms;display:inline-flex;align-items:center;gap:7px}
+  .btn:hover{color:var(--text-primary);border-color:var(--border-strong)}
+  .btn.primary{color:white;background:var(--grad-aurora);border-color:transparent;box-shadow:0 4px 14px rgba(139,92,246,0.32)}
+  .btn.primary:hover{transform:translateY(-1px);box-shadow:0 8px 22px rgba(139,92,246,0.42)}
+  .btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+
+  .card{background:var(--bg-glass);border:1px solid var(--border-base);border-radius:var(--radius-lg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px)}
+  html[data-theme="light"] .card{background:var(--bg-card);box-shadow:0 4px 16px rgba(11,13,23,0.05)}
+
+  /* =================================================================== */
+  /* VIEW 1 · 角色管理 (三栏布局) */
+  /* =================================================================== */
+  .roles-shell{display:grid;grid-template-columns:240px 320px 1fr;gap:16px;align-items:start}
+  .col-head{padding:12px 16px;border-bottom:1px solid var(--border-faint);font-size:11.5px;color:var(--text-tertiary);font-family:var(--font-mono);letter-spacing:0.08em;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+  .col-head b{color:var(--cyan);font-weight:500;font-family:var(--font-mono)}
+
+  .role-list{padding:8px}
+  .role-section{padding:8px 8px 4px;font-size:10.5px;color:var(--text-faint);font-family:var(--font-mono);letter-spacing:0.12em;text-transform:uppercase}
+  .role-item{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:13px;color:var(--text-secondary);cursor:pointer;border:1px solid transparent;margin-bottom:1px}
+  .role-item:hover{background:rgba(127,127,127,0.05);color:var(--text-primary)}
+  .role-item.active{background:linear-gradient(90deg,rgba(77,214,255,0.10),rgba(139,92,246,0.06));border-color:rgba(139,92,246,0.20);color:var(--cyan)}
+  .role-item svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0;color:var(--text-tertiary)}
+  .role-item.active svg{color:var(--cyan)}
+  .role-item .ct{margin-left:auto;font-family:var(--font-mono);font-size:10px;color:var(--text-faint)}
+  .role-item.disabled{color:var(--text-faint);text-decoration:line-through;text-decoration-color:rgba(127,127,127,0.4)}
+  .role-item.disabled .ct{color:var(--rose)}
+
+  .role-add{margin:8px 4px;padding:8px;border-radius:8px;border:1px dashed var(--border-base);text-align:center;font-size:12px;color:var(--text-tertiary)}
+  .role-add:hover{border-color:var(--violet);color:var(--violet)}
+
+  .role-foot{padding:10px 12px;border-top:1px solid var(--border-faint);font-size:11.5px;color:var(--text-tertiary);display:flex;align-items:center;gap:8px}
+  .role-foot .ai-pin{font-family:var(--font-mono);font-size:10px;padding:2px 7px;border-radius:4px;background:rgba(139,92,246,0.12);color:var(--violet);letter-spacing:0.05em}
+
+  /* col 2 · entity list */
+  .entity-search{padding:10px 14px;border-bottom:1px solid var(--border-faint)}
+  .entity-search input{width:100%;padding:7px 10px 7px 28px;border-radius:7px;background:rgba(127,127,127,0.06);border:1px solid var(--border-base);color:var(--text-primary);font-family:var(--font-sans);font-size:12.5px;outline:none;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%236B7385' stroke-width='2'><circle cx='11' cy='11' r='7'/><path d='m21 21-4.3-4.3'/></svg>");background-repeat:no-repeat;background-position:8px center}
+  .entity-list{padding:6px}
+  .entity-item{display:flex;align-items:center;gap:9px;padding:9px 10px;border-radius:7px;font-size:12.5px;color:var(--text-secondary);cursor:pointer;border:1px solid transparent;margin-bottom:1px}
+  .entity-item:hover{background:rgba(127,127,127,0.05);color:var(--text-primary)}
+  .entity-item.active{background:rgba(77,214,255,0.06);border-color:rgba(77,214,255,0.18);color:var(--text-primary)}
+  .entity-item svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex-shrink:0;color:var(--text-tertiary)}
+  .entity-item.active svg{color:var(--cyan)}
+  .entity-item .label{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .entity-item .perm-tag{font-family:var(--font-mono);font-size:9.5px;padding:2px 7px;border-radius:4px;letter-spacing:0.05em}
+  .perm-tag.editable{background:rgba(52,211,153,0.12);color:var(--emerald)}
+  .perm-tag.readonly{background:rgba(77,214,255,0.10);color:var(--cyan)}
+  .perm-tag.none{background:rgba(127,127,127,0.08);color:var(--text-faint)}
+  .perm-tag.deny{background:rgba(251,113,133,0.14);color:var(--rose)}
+  .entity-meta-sep{padding:10px 14px 4px;font-size:10.5px;color:var(--text-faint);font-family:var(--font-mono);letter-spacing:0.1em;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+
+  /* col 3 · permission editor */
+  .perm-editor .col-head{padding:14px 18px}
+  .perm-editor .col-head .title{font-family:var(--font-display);font-size:15px;color:var(--text-primary);font-weight:600;text-transform:none;letter-spacing:0}
+  .perm-editor .col-head .preset{font-family:var(--font-mono);font-size:11px;color:var(--cyan);background:rgba(77,214,255,0.10);padding:4px 10px;border-radius:6px;letter-spacing:0.04em}
+  .perm-block{border-bottom:1px solid var(--border-faint);padding:16px 20px}
+  .perm-block:last-child{border-bottom:none}
+  .perm-block-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .perm-block-head .title{font-size:13px;font-weight:600;color:var(--text-primary);display:inline-flex;align-items:center;gap:8px}
+  .perm-block-head .title svg{width:14px;height:14px;stroke:var(--violet);fill:none;stroke-width:2}
+  .perm-block-head .stat{font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary);padding:3px 9px;border-radius:5px;background:rgba(127,127,127,0.06)}
+
+  .preset-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:6px}
+  .preset-radio{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:8px;background:rgba(127,127,127,0.04);border:1px solid var(--border-base);font-size:12.5px;color:var(--text-secondary);cursor:pointer;transition:all 150ms}
+  .preset-radio:hover{border-color:var(--border-strong);color:var(--text-primary)}
+  .preset-radio.checked{background:linear-gradient(90deg,rgba(77,214,255,0.10),rgba(139,92,246,0.06));border-color:rgba(139,92,246,0.30);color:var(--cyan)}
+  .preset-radio .dot{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--text-tertiary);position:relative;flex-shrink:0}
+  .preset-radio.checked .dot{border-color:var(--cyan)}
+  .preset-radio.checked .dot::after{content:'';position:absolute;inset:2px;border-radius:50%;background:var(--cyan);box-shadow:0 0 6px var(--cyan)}
+
+  .verb-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  .verb-chk{display:flex;align-items:center;gap:8px;padding:8px 11px;border-radius:7px;background:rgba(127,127,127,0.03);border:1px solid var(--border-faint);font-size:12.5px;color:var(--text-secondary);cursor:pointer}
+  .verb-chk:hover{border-color:var(--border-base)}
+  .verb-chk.checked{background:rgba(52,211,153,0.06);border-color:rgba(52,211,153,0.25);color:var(--emerald)}
+  .verb-chk.disabled{color:var(--text-faint);cursor:not-allowed;opacity:0.6}
+  .verb-chk.disabled .square{border-color:var(--text-faint);background:rgba(127,127,127,0.05)}
+  .square{width:13px;height:13px;border-radius:3.5px;border:1.5px solid var(--text-tertiary);position:relative;flex-shrink:0}
+  .verb-chk.checked .square{border-color:var(--emerald);background:var(--emerald)}
+  .verb-chk.checked .square::after{content:'';position:absolute;left:3px;top:0;width:4px;height:7.5px;border:solid white;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+  .verb-chk .verb-id{font-family:var(--font-mono);font-size:9.5px;color:var(--text-faint);margin-left:auto}
+  .verb-chk.checked .verb-id{color:var(--emerald)}
+
+  .scope-block{margin-top:10px}
+  .scope-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;background:rgba(127,127,127,0.03);margin-bottom:6px;border:1px solid var(--border-faint)}
+  .scope-row.checked{background:linear-gradient(90deg,rgba(77,214,255,0.08),transparent 70%);border-color:rgba(77,214,255,0.22)}
+  .scope-row .dot{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--text-tertiary);position:relative;flex-shrink:0}
+  .scope-row.checked .dot{border-color:var(--cyan)}
+  .scope-row.checked .dot::after{content:'';position:absolute;inset:2px;border-radius:50%;background:var(--cyan)}
+  .scope-row .lbl{font-size:12.5px;color:var(--text-secondary)}
+  .scope-row.checked .lbl{color:var(--text-primary)}
+  .scope-row .meta{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary)}
+  .scope-row.checked .meta{color:var(--cyan)}
+
+  .scope-row.dept-row{display:block}
+  .scope-row.dept-row .top-line{display:flex;align-items:center;gap:10px}
+  .scope-row.dept-row .sub{margin-top:8px;padding:8px 10px;margin-left:21px;border-left:2px solid rgba(139,92,246,0.25);font-size:12px;color:var(--text-tertiary);display:flex;align-items:center;gap:10px}
+  .scope-row.dept-row .sub .max-d{display:inline-flex;align-items:center;gap:6px}
+  .scope-row.dept-row .sub .max-d input{width:42px;padding:2px 6px;border-radius:4px;background:rgba(127,127,127,0.08);border:1px solid var(--border-base);color:var(--text-primary);font-family:var(--font-mono);font-size:11px;text-align:center}
+  .scope-row.dept-row .sub .max-d .lbl-inline{color:var(--text-faint);font-family:var(--font-mono);font-size:10.5px}
+
+  .owner-fields{margin-top:12px;padding:10px 12px;border-radius:8px;background:rgba(139,92,246,0.04);border:1px dashed rgba(139,92,246,0.22)}
+  .owner-fields .label{font-size:11.5px;color:var(--violet);font-family:var(--font-mono);letter-spacing:0.05em;text-transform:uppercase;margin-bottom:8px}
+  .owner-fields .chip-row{display:flex;flex-wrap:wrap;gap:6px}
+  .of-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(127,127,127,0.06);border:1px solid var(--border-base);font-size:11.5px;color:var(--text-secondary);cursor:pointer}
+  .of-chip.checked{background:rgba(139,92,246,0.10);border-color:rgba(139,92,246,0.35);color:var(--violet)}
+  .of-chip .x{width:10px;height:10px;border-radius:2.5px;border:1px solid var(--text-tertiary);position:relative}
+  .of-chip.checked .x{background:var(--violet);border-color:var(--violet)}
+  .of-chip.checked .x::after{content:'';position:absolute;left:2px;top:0;width:3px;height:6px;border:solid white;border-width:0 1.3px 1.3px 0;transform:rotate(45deg)}
+
+  /* field permission table inside V1 */
+  .field-mode-row{display:flex;gap:10px;margin-bottom:10px}
+  .field-mode-row .preset-radio{flex:0 0 auto}
+
+  .field-table{width:100%;border-collapse:separate;border-spacing:0;font-size:12px}
+  .field-table th{text-align:left;padding:8px 10px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary);letter-spacing:0.06em;text-transform:uppercase;border-bottom:1px solid var(--border-base);font-weight:500}
+  .field-table th.center{text-align:center;width:78px}
+  .field-table td{padding:9px 10px;border-bottom:1px solid var(--border-faint);color:var(--text-secondary);vertical-align:middle}
+  .field-table td.center{text-align:center}
+  .field-table tr:hover td{background:rgba(127,127,127,0.03)}
+  .field-table .fname{display:inline-flex;align-items:center;gap:8px;color:var(--text-primary);font-weight:500}
+  .field-table .ftype{font-family:var(--font-mono);font-size:10px;padding:1px 6px;border-radius:4px;background:rgba(127,127,127,0.08);color:var(--text-tertiary)}
+  .ftype.string{color:var(--cyan);background:rgba(77,214,255,0.10)}
+  .ftype.decimal{color:var(--amber);background:rgba(251,191,36,0.10)}
+  .ftype.ref{color:var(--violet);background:rgba(139,92,246,0.10)}
+  .ftype.date{color:var(--magenta);background:rgba(232,121,249,0.10)}
+
+  .perm-cell{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:5px;font-family:var(--font-mono);font-size:11px;font-weight:600}
+  .perm-cell.allow{background:rgba(52,211,153,0.18);color:var(--emerald)}
+  .perm-cell.deny{background:rgba(127,127,127,0.06);color:var(--text-faint)}
+  .perm-cell.cond{background:rgba(251,191,36,0.18);color:var(--amber)}
+  .perm-cell.mask{background:rgba(232,121,249,0.18);color:var(--magenta);font-size:9px;letter-spacing:-0.05em}
+
+  .field-source{font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary)}
+  .field-source.deny{color:var(--rose)}
+  .field-source.derived{color:var(--violet)}
+  .field-source.subscribe{color:var(--cyan)}
+
+  .field-foot{padding:10px 4px 0;font-size:11.5px;color:var(--text-tertiary);display:flex;align-items:center;gap:8px}
+  .field-foot .info{color:var(--amber)}
+
+  /* sticky save */
+  .save-bar{position:sticky;bottom:0;background:rgba(6,7,13,0.92);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border-base);padding:10px 20px;display:flex;align-items:center;justify-content:flex-end;gap:8px;border-bottom-left-radius:var(--radius-lg);border-bottom-right-radius:var(--radius-lg)}
+  html[data-theme="light"] .save-bar{background:rgba(244,246,251,0.92)}
+
+  /* =================================================================== */
+  /* VIEW 2 · Capability 矩阵 */
+  /* =================================================================== */
+  .matrix-toolbar{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border-faint);font-size:12px;color:var(--text-tertiary)}
+  .matrix-toolbar .legend{display:flex;align-items:center;gap:14px;margin-left:auto;font-family:var(--font-mono);font-size:11px}
+  .matrix-toolbar .legend-item{display:inline-flex;align-items:center;gap:5px}
+  .matrix-toolbar .legend-item .perm-cell{width:18px;height:18px;font-size:10px}
+
+  .matrix-tbl{width:100%;border-collapse:separate;border-spacing:0;font-size:12.5px}
+  .matrix-tbl th,.matrix-tbl td{padding:9px 8px;border-bottom:1px solid var(--border-faint)}
+  .matrix-tbl th{text-align:center;font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary);letter-spacing:0.06em;text-transform:uppercase;font-weight:500;background:rgba(127,127,127,0.025);position:sticky;top:0;z-index:1}
+  .matrix-tbl th.role-h{text-align:left;padding-left:18px;width:200px;background:rgba(127,127,127,0.04)}
+  .matrix-tbl th.verb-h{cursor:pointer}
+  .matrix-tbl td{text-align:center}
+  .matrix-tbl td.role{text-align:left;padding-left:18px;color:var(--text-primary);font-weight:500;background:rgba(127,127,127,0.025)}
+  .matrix-tbl td.role .role-icon{display:inline-flex;align-items:center;gap:8px}
+  .matrix-tbl td.role .dept{margin-left:8px;font-family:var(--font-mono);font-size:10px;color:var(--text-faint);font-weight:400}
+  .matrix-tbl tr:hover td{background:rgba(127,127,127,0.04)}
+  .matrix-tbl tr:hover td.role{background:rgba(139,92,246,0.06)}
+
+  .cell-disabled{color:var(--text-faint);background:rgba(127,127,127,0.04)!important}
+  .cell-disabled .perm-cell{background:rgba(127,127,127,0.06);color:var(--text-faint)}
+
+  .matrix-tbl td .perm-cell{cursor:pointer;transition:transform 120ms}
+  .matrix-tbl td .perm-cell:hover{transform:scale(1.15);box-shadow:0 0 0 2px rgba(139,92,246,0.30)}
+
+  /* =================================================================== */
+  /* VIEW 3 · 部门继承 */
+  /* =================================================================== */
+  .dept-shell{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:start}
+  .dept-list{padding:6px}
+  .dept-tree{padding:6px}
+  .dept-row{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:7px;font-size:12.5px;color:var(--text-secondary)}
+  .dept-row:hover{background:rgba(127,127,127,0.05);color:var(--text-primary)}
+  .dept-row .of-chip-x{width:13px;height:13px;border-radius:3px;border:1.5px solid var(--text-tertiary);position:relative;flex-shrink:0}
+  .dept-row.checked .of-chip-x{background:var(--violet);border-color:var(--violet)}
+  .dept-row.checked .of-chip-x::after{content:'';position:absolute;left:3px;top:0;width:4px;height:7.5px;border:solid white;border-width:0 1.6px 1.6px 0;transform:rotate(45deg)}
+  .dept-row .ct{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--text-faint)}
+  .dept-row .indent{display:inline-block;width:14px}
+  .dept-row.lvl1{padding-left:24px}
+  .dept-row.lvl2{padding-left:46px;color:var(--text-tertiary);font-size:12px}
+  .dept-row.lvl1 .of-chip-x{border-color:var(--text-faint);background:rgba(139,92,246,0.10)}
+  .dept-row.lvl1 .of-chip-x::after{content:'';position:absolute;left:2px;top:5px;width:7px;height:1.5px;background:var(--violet);transform:none}
+
+  .preview-card .col-head{padding:14px 18px}
+  .preview-card .body{padding:0 18px 18px}
+  .scope-counts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+  .scope-count-card{padding:14px 16px;border-radius:10px;background:rgba(77,214,255,0.05);border:1px solid rgba(77,214,255,0.18)}
+  .scope-count-card .name{font-size:12.5px;color:var(--text-secondary);font-weight:500}
+  .scope-count-card .num{font-family:var(--font-display);font-size:24px;color:var(--cyan);font-weight:600;margin:4px 0 4px}
+  .scope-count-card .sub{font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary);letter-spacing:0.04em}
+
+  .sparql-pre{background:var(--bg-code);border:1px solid var(--border-base);border-radius:10px;padding:14px 16px;font-family:var(--font-mono);font-size:11.5px;line-height:1.7;color:#cbd5e1;overflow-x:auto;white-space:pre}
+  html[data-theme="light"] .sparql-pre{background:#0F172A;color:#E2E8F0}
+  .sparql-pre .kw{color:var(--violet)}
+  .sparql-pre .var{color:var(--cyan)}
+  .sparql-pre .pred{color:var(--magenta)}
+  .sparql-pre .comment{color:var(--text-faint);font-style:italic}
+  .sparql-pre .new{background:rgba(52,211,153,0.16);color:var(--emerald);border-radius:3px;padding:0 3px}
+
+  /* =================================================================== */
+  /* VIEW 4 · 注入审计 */
+  /* =================================================================== */
+  .audit-head{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border-faint)}
+  .audit-head .qid{font-family:var(--font-mono);font-size:12px;color:var(--violet);background:rgba(139,92,246,0.10);padding:4px 10px;border-radius:5px}
+  .audit-head .qtxt{font-size:14px;color:var(--text-primary);font-weight:500;flex:1;min-width:240px}
+  .audit-head .meta{display:flex;gap:14px;font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);flex-wrap:wrap}
+  .audit-head .meta b{color:var(--cyan);font-weight:500}
+
+  .chain{padding:18px 20px}
+  .step{display:flex;gap:14px;padding-bottom:18px;position:relative}
+  .step:not(:last-child)::before{content:'';position:absolute;left:11px;top:32px;bottom:0;width:1.5px;background:linear-gradient(to bottom,rgba(139,92,246,0.4),rgba(139,92,246,0.05))}
+  .step-num{width:24px;height:24px;border-radius:50%;background:rgba(139,92,246,0.12);border:1.5px solid var(--violet);color:var(--violet);font-family:var(--font-mono);font-size:11px;font-weight:600;display:grid;place-items:center;flex-shrink:0;z-index:1;position:relative}
+  .step.ok .step-num{background:rgba(52,211,153,0.12);border-color:var(--emerald);color:var(--emerald)}
+  .step.warn .step-num{background:rgba(251,191,36,0.12);border-color:var(--amber);color:var(--amber)}
+  .step.err .step-num{background:rgba(251,113,133,0.14);border-color:var(--rose);color:var(--rose)}
+  .step-body{flex:1;min-width:0}
+  .step-title{font-size:13px;font-weight:600;color:var(--text-primary);display:flex;align-items:center;gap:10px}
+  .step-title .tag{font-family:var(--font-mono);font-size:10px;padding:2px 8px;border-radius:4px;background:rgba(139,92,246,0.12);color:var(--violet);letter-spacing:0.05em;font-weight:500}
+  .step-title .tag.ok{background:rgba(52,211,153,0.12);color:var(--emerald)}
+  .step-title .tag.warn{background:rgba(251,191,36,0.12);color:var(--amber)}
+  .step-detail{margin-top:8px;padding:10px 14px;background:rgba(127,127,127,0.04);border:1px solid var(--border-faint);border-radius:8px;font-size:12.5px;color:var(--text-secondary)}
+  .step-detail .row{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font-family:var(--font-mono);font-size:11.5px}
+  .step-detail .row .icon{flex-shrink:0;color:var(--text-tertiary);width:14px}
+  .step-detail .row.ok .icon{color:var(--emerald)}
+  .step-detail .row.no .icon{color:var(--text-faint)}
+  .step-detail .row.tt{color:var(--text-primary)}
+  .step-detail .row.no{color:var(--text-faint)}
+
+  .branches{display:flex;flex-direction:column;gap:6px;margin-top:6px}
+
+  .diff-toggle{display:inline-flex;align-items:center;gap:6px;font-family:var(--font-mono);font-size:11px;color:var(--cyan);cursor:pointer;margin-top:8px}
+  .diff-toggle:hover{text-decoration:underline}
+  .diff-toggle svg{width:12px;height:12px;stroke:currentColor;fill:none;stroke-width:2}
+
+  .oracle-bar{margin-top:6px;display:flex;align-items:center;gap:10px;padding:14px 18px;border-top:1px solid var(--border-faint);font-size:12.5px;color:var(--text-secondary)}
+  .oracle-bar .ok-pill{padding:3px 10px;border-radius:4px;background:rgba(52,211,153,0.12);color:var(--emerald);font-family:var(--font-mono);font-size:10.5px;letter-spacing:0.05em}
+
+  /* =================================================================== */
+  /* VIEW 5 · Lint Dashboard */
+  /* =================================================================== */
+  .lint-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+  .lint-stat{padding:18px 20px;border-radius:14px;background:rgba(127,127,127,0.04);border:1px solid var(--border-faint);position:relative;overflow:hidden}
+  .lint-stat .label{font-size:11px;color:var(--text-tertiary);font-family:var(--font-mono);letter-spacing:0.08em;text-transform:uppercase}
+  .lint-stat .num{font-family:var(--font-display);font-size:30px;color:var(--text-primary);font-weight:600;margin:6px 0 2px;letter-spacing:-0.02em}
+  .lint-stat .sub{font-size:11.5px;color:var(--text-tertiary)}
+  .lint-stat .num .denom{font-size:18px;color:var(--text-tertiary);font-weight:400;margin-left:4px}
+  .lint-stat.ok .num{color:var(--emerald)}
+  .lint-stat.warn .num{color:var(--amber)}
+  .lint-stat.err .num{color:var(--rose)}
+  .lint-stat .pin{position:absolute;top:14px;right:14px;font-size:11px;font-family:var(--font-mono);color:var(--text-faint)}
+  .lint-stat .badge-status{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10.5px;padding:2px 8px;border-radius:4px;background:rgba(52,211,153,0.10);color:var(--emerald);letter-spacing:0.04em;margin-top:8px}
+  .lint-stat .badge-status.warn{background:rgba(251,191,36,0.10);color:var(--amber)}
+  .lint-stat .badge-status.err{background:rgba(251,113,133,0.12);color:var(--rose)}
+
+  .lint-section{margin-bottom:16px}
+  .lint-section .col-head{padding:13px 18px;display:flex;justify-content:space-between;align-items:center}
+  .lint-section .col-head .right{display:flex;gap:8px;align-items:center;color:var(--text-tertiary);font-family:var(--font-mono);font-size:10.5px}
+
+  .warn-list{padding:6px 6px 12px}
+  .warn-row{display:flex;gap:14px;padding:11px 14px;border-radius:8px;font-size:12.5px;align-items:flex-start;color:var(--text-secondary)}
+  .warn-row:hover{background:rgba(127,127,127,0.03)}
+  .warn-row .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-family:var(--font-mono);font-size:11px;font-weight:600;flex-shrink:0;margin-top:1px}
+  .warn-row .ic.warn{background:rgba(251,191,36,0.15);color:var(--amber)}
+  .warn-row .ic.info{background:rgba(77,214,255,0.10);color:var(--cyan)}
+  .warn-row .ic.err{background:rgba(251,113,133,0.14);color:var(--rose)}
+  .warn-row .ic.ok{background:rgba(52,211,153,0.12);color:var(--emerald)}
+  .warn-row .body{flex:1;min-width:0}
+  .warn-row .body .ttl{color:var(--text-primary);font-weight:500;font-size:12.5px}
+  .warn-row .body .meta{color:var(--text-tertiary);font-family:var(--font-mono);font-size:10.5px;margin-top:3px}
+
+  .oracle-summary{padding:18px 20px;display:grid;grid-template-columns:repeat(3,auto) 1fr auto;gap:18px;align-items:center;border-bottom:1px solid var(--border-faint)}
+  .oracle-summary .stat{display:flex;flex-direction:column;gap:3px}
+  .oracle-summary .stat .label{font-family:var(--font-mono);font-size:10px;color:var(--text-tertiary);letter-spacing:0.06em;text-transform:uppercase}
+  .oracle-summary .stat .v{font-family:var(--font-display);font-size:18px;color:var(--text-primary);font-weight:600}
+  .oracle-summary .stat .v.ok{color:var(--emerald)}
+
+  /* =================================================================== */
+  /* misc utility */
+  /* =================================================================== */
+  .toggle-pill{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border-radius:999px;background:rgba(52,211,153,0.10);color:var(--emerald);font-size:11.5px;font-family:var(--font-mono);letter-spacing:0.04em}
+  .toggle-pill .sw{width:24px;height:13px;border-radius:999px;background:var(--emerald);position:relative}
+  .toggle-pill .sw::after{content:'';position:absolute;top:1.5px;left:12px;width:10px;height:10px;border-radius:50%;background:white;box-shadow:0 1px 2px rgba(0,0,0,0.4)}
+  .info-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:4px;font-family:var(--font-mono);font-size:10px;color:var(--violet);background:rgba(139,92,246,0.10)}
+
+  @media (max-width:1100px){
+    .roles-shell{grid-template-columns:200px 1fr;grid-template-rows:auto auto}
+    .perm-editor{grid-column:1/-1}
+    .lint-grid{grid-template-columns:repeat(2,1fr)}
+    .preset-row,.verb-grid{grid-template-columns:repeat(2,1fr)}
+    .dept-shell{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient"></div>
+
+<!-- ============================ TOP BAR ============================ -->
+<div class="top">
+  <div class="brand">
+    <div class="brand-mark">A</div>
+    <div class="brand-text">
+      <div class="brand-name">AlitaSense</div>
+      <div class="brand-tag">OBAC · v2.0 admin console</div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" data-view="roles">
+      <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+      角色管理 <span class="badge">10</span>
+    </button>
+    <button class="nav-btn" data-view="matrix">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
+      能力矩阵 <span class="badge">8 verbs</span>
+    </button>
+    <button class="nav-btn" data-view="dept">
+      <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3z"/><path d="M14 3h7v7h-7z"/><path d="M3 14h7v7H3z"/><path d="M14 17h7"/><path d="M14 21h7"/></svg>
+      部门继承
+    </button>
+    <button class="nav-btn" data-view="audit">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/><path d="M11 7v4l2.5 1.5"/></svg>
+      注入审计
+    </button>
+    <button class="nav-btn" data-view="lint">
+      <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Lint 仪表板 <span class="badge">⚠ 2</span>
+    </button>
+  </nav>
+
+  <div class="top-meta">
+    <div class="pill"><span class="dot"></span>policy v3.0 · sha256:7a3b…e201</div>
+    <button class="theme-toggle" onclick="toggleTheme()">
+      <svg viewBox="0 0 24 24" id="theme-ic"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+      <span id="theme-lbl">Dark</span>
+    </button>
+    <div class="user">
+      <div class="user-avatar">CY</div>
+      <div class="user-name">云风</div>
+      <div class="user-role">ROOT</div>
+    </div>
+  </div>
+</div>
+
+<div class="views">
+
+  <!-- ============================================================== -->
+  <!-- VIEW 1 · 角色管理 -->
+  <!-- ============================================================== -->
+  <section class="view active" id="view-roles">
+    <div class="view-head">
+      <div>
+        <div class="view-title">高级权限 · 角色管理</div>
+        <div class="view-sub">role × entity × verb · with department inheritance &amp; field masking</div>
+      </div>
+      <div class="view-actions">
+        <span class="toggle-pill"><span class="sw"></span>仅自定义角色可访问</span>
+        <button class="btn"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>导出策略</button>
+        <button class="btn primary"><svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>保存</button>
+      </div>
+    </div>
+
+    <div class="roles-shell">
+
+      <!-- col 1 · roles -->
+      <div class="card">
+        <div class="col-head">系统角色 + 自定义 <b>10</b></div>
+        <div class="role-list">
+          <div class="role-section">系统角色</div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            管理员
+            <span class="ct">root</span>
+          </div>
+
+          <div class="role-section" style="margin-top:8px">自定义角色</div>
+          <div class="role-item active">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            PM组
+            <span class="ct">14</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            应收账款小组
+            <span class="ct">6</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            销售运营
+            <span class="ct">9</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            销售
+            <span class="ct">28</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            财务
+            <span class="ct">7</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            HR
+            <span class="ct">3</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            PM组负责人
+            <span class="ct">2</span>
+          </div>
+          <div class="role-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a4 4 0 0 1 4-4h6a4 4 0 0 1 4 4v2"/></svg>
+            产研
+            <span class="ct">22</span>
+          </div>
+          <div class="role-add">+ 添加角色</div>
+        </div>
+        <div class="role-foot">
+          <span class="ai-pin">v3</span>
+          <span style="opacity:0.6">通过 AI 配置 · v3 留 seam</span>
+        </div>
+      </div>
+
+      <!-- col 2 · entity list -->
+      <div class="card">
+        <div class="col-head">实体清单 (TBox) <b>23</b></div>
+        <div class="entity-search">
+          <input type="text" placeholder="搜索实体或视图…" />
+        </div>
+        <div class="entity-list">
+          <div class="entity-meta-sep"><span>核心业务实体</span><span>9</span></div>
+          <div class="entity-item active">
+            <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M3 9h18M9 21V9"/></svg>
+            <span class="label">Enterprise · 企业</span>
+            <span class="perm-tag editable">可编辑</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+            <span class="label">Contract · 合同</span>
+            <span class="perm-tag editable">可编辑</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>
+            <span class="label">Invoice · 发票</span>
+            <span class="perm-tag readonly">仅读</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            <span class="label">Payment · 回款</span>
+            <span class="perm-tag none">无</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+            <span class="label">ShareholderChain · 股东链</span>
+            <span class="perm-tag readonly">仅读</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            <span class="label">SubscriptionRecord · 订阅</span>
+            <span class="perm-tag editable">可编辑</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path d="M3 9h18"/></svg>
+            <span class="label">AuditLog · 审计日志</span>
+            <span class="perm-tag readonly">仅读</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M19 14V6a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v8M5 18h14"/></svg>
+            <span class="label">SalaryRecord · 薪资</span>
+            <span class="perm-tag deny">⛔ deny</span>
+          </div>
+          <div class="entity-meta-sep" style="margin-top:6px"><span>组织域</span><span>4</span></div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/></svg>
+            <span class="label">Person</span>
+            <span class="perm-tag readonly">仅读</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l8-4 8 4v14"/></svg>
+            <span class="label">Department</span>
+            <span class="perm-tag readonly">仅读</span>
+          </div>
+          <div class="entity-item">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33"/></svg>
+            <span class="label">Agent</span>
+            <span class="perm-tag readonly">仅读</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- col 3 · perm editor -->
+      <div class="card perm-editor">
+        <div class="col-head">
+          <div>
+            <div class="title">Enterprise · 企业</div>
+            <div style="font-size:11px;color:var(--text-tertiary);font-family:var(--font-mono);margin-top:3px">PM组 → http://lanxiang.com/biz/Enterprise · 1,243 records</div>
+          </div>
+          <div class="preset">CURRENT: 可编辑</div>
+        </div>
+
+        <!-- 数据表权限预设 -->
+        <div class="perm-block">
+          <div class="perm-block-head">
+            <div class="title"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/></svg>实体类权限（预设包）</div>
+            <div class="stat">L4 bundle · 4 档</div>
+          </div>
+          <div class="preset-row">
+            <div class="preset-radio"><span class="dot"></span>可管理</div>
+            <div class="preset-radio checked"><span class="dot"></span>可编辑</div>
+            <div class="preset-radio"><span class="dot"></span>仅可阅读</div>
+            <div class="preset-radio"><span class="dot"></span>无权限</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--text-tertiary);margin-top:6px">
+            ≡ canView ✓ &nbsp;canEdit ✓ &nbsp;canCreate ✓ &nbsp;canDelete ✓ &nbsp;<span style="color:var(--text-faint)">canExport — canShare — canDelegate — canAudit</span>
+          </div>
+        </div>
+
+        <!-- 记录权限 -->
+        <div class="perm-block">
+          <div class="perm-block-head">
+            <div class="title"><svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>记录权限（实例级）</div>
+            <div class="stat">部分可编辑 · 4/8 active verbs</div>
+          </div>
+
+          <div style="font-size:11px;color:var(--text-tertiary);margin-bottom:7px;font-family:var(--font-mono)">可对记录的操作:</div>
+          <div class="verb-grid">
+            <label class="verb-chk checked"><span class="square"></span>可新增<span class="verb-id">L4-03</span></label>
+            <label class="verb-chk checked"><span class="square"></span>可删除<span class="verb-id">L4-04</span></label>
+            <label class="verb-chk checked"><span class="square"></span>可导出<span class="verb-id">L4-07</span></label>
+            <label class="verb-chk"><span class="square"></span>可订阅<span class="verb-id">L4-13</span></label>
+            <label class="verb-chk disabled"><span class="square"></span>可委托<span class="verb-id">L4-09</span></label>
+            <label class="verb-chk disabled"><span class="square"></span>可审计<span class="verb-id">L4-10</span></label>
+            <label class="verb-chk disabled" style="opacity:0.45"><span class="square"></span>可审批<span class="verb-id">v2.5</span></label>
+            <label class="verb-chk disabled" style="opacity:0.45"><span class="square"></span>可分享<span class="verb-id">v2.5</span></label>
+          </div>
+
+          <div style="font-size:11px;color:var(--text-tertiary);margin:8px 0 6px;font-family:var(--font-mono)">可编辑/删除范围:</div>
+          <div class="scope-block">
+            <div class="scope-row">
+              <span class="dot"></span>
+              <span class="lbl">所有记录</span>
+              <span class="meta">1,243 rows</span>
+            </div>
+            <div class="scope-row checked">
+              <span class="dot"></span>
+              <span class="lbl">与本人相关的记录 <span class="info-tag">L3-01 isOwnerOf</span></span>
+              <span class="meta">187 rows</span>
+            </div>
+            <div class="scope-row checked dept-row">
+              <div class="top-line">
+                <span class="dot"></span>
+                <span class="lbl">与本人所在部门相关 <span class="info-tag">L2 belongsToDepartment</span></span>
+                <span class="meta">486 rows · 含子部门</span>
+              </div>
+              <div class="sub">
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary)"><span class="of-chip-x" style="width:11px;height:11px;background:var(--violet);border-color:var(--violet);position:relative"><span style="position:absolute;left:2px;top:0;width:3px;height:6px;border:solid white;border-width:0 1.3px 1.3px 0;transform:rotate(45deg)"></span></span>包含子部门 (departmentInScope 闭包)</label>
+                <span class="max-d">
+                  <span class="lbl-inline">max_depth:</span>
+                  <input value="∞" />
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="owner-fields">
+            <div class="label">Owner 触发字段（决定哪些 person-typed 字段命中"与本人相关"）</div>
+            <div class="chip-row">
+              <span class="of-chip checked"><span class="x"></span>相关人员</span>
+              <span class="of-chip checked"><span class="x"></span>业务线 Owner（关联）</span>
+              <span class="of-chip checked"><span class="x"></span>销售姓名</span>
+              <span class="of-chip checked"><span class="x"></span>配合解决方案</span>
+              <span class="of-chip"><span class="x"></span>FY25 主SA</span>
+              <span class="of-chip"><span class="x"></span>FY25 PM</span>
+              <span class="of-chip"><span class="x"></span>合同相关人员</span>
+              <span class="of-chip"><span class="x"></span>销售对口运营（关联）</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 字段权限 -->
+        <div class="perm-block">
+          <div class="perm-block-head">
+            <div class="title"><svg viewBox="0 0 24 24"><path d="M3 9h18M9 3v18"/></svg>字段权限（属性级）</div>
+            <div class="stat">5 字段命中 deny / 7 字段开放</div>
+          </div>
+
+          <div class="field-mode-row">
+            <div class="preset-radio"><span class="dot"></span>所有字段一致</div>
+            <div class="preset-radio checked"><span class="dot"></span>自定义</div>
+          </div>
+
+          <table class="field-table">
+            <thead>
+              <tr>
+                <th>字段名</th>
+                <th>类型</th>
+                <th class="center">可阅读</th>
+                <th class="center">可新增</th>
+                <th class="center">可编辑</th>
+                <th>来源规则</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="fname">企业名称</span></td>
+                <td><span class="ftype string">string</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td><span class="field-source">默认开放</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">统一社会信用代码</span></td>
+                <td><span class="ftype string">string</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td><span class="field-source">默认开放</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">注册资本</span></td>
+                <td><span class="ftype decimal">decimal</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell cond">◐</span></td>
+                <td><span class="field-source derived">L3-01 Owner-only edit</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">法定代表人身份证</span></td>
+                <td><span class="ftype string">string</span></td>
+                <td class="center"><span class="perm-cell mask">●●</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td><span class="field-source deny">DENY-01 (idcard mask)</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">法定代表人姓名</span></td>
+                <td><span class="ftype string">string</span></td>
+                <td class="center"><span class="perm-cell mask">●●</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td><span class="field-source deny">DENY-01 (name mask)</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">联系电话</span></td>
+                <td><span class="ftype string">string</span></td>
+                <td class="center"><span class="perm-cell mask">●●</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell cond">◐</span></td>
+                <td><span class="field-source deny">DENY-02 (phone mask)</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">股东列表</span></td>
+                <td><span class="ftype ref">ref</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td><span class="field-source derived">派生只读</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">关联诉讼</span></td>
+                <td><span class="ftype ref">ref</span></td>
+                <td class="center"><span class="perm-cell cond">◐</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td><span class="field-source subscribe">需 canSubscribe(L4-13)</span></td>
+              </tr>
+              <tr>
+                <td><span class="fname">注册日期</span></td>
+                <td><span class="ftype date">date</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell allow">✓</span></td>
+                <td class="center"><span class="perm-cell deny">—</span></td>
+                <td><span class="field-source">默认开放（不可修订）</span></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="field-foot">
+            <span style="font-family:var(--font-mono);color:var(--magenta);font-weight:600">●●</span>
+            <span>= 脱敏 token，按字段类型应用 mask_pattern</span>
+            <span style="margin-left:auto" class="info">⚠ 5 个字段命中 deny rule，2 个字段被派生为只读</span>
+          </div>
+        </div>
+
+        <div class="save-bar">
+          <button class="btn"><svg viewBox="0 0 24 24"><path d="M9 12l2 2 4-4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"/></svg>保存并预览</button>
+          <button class="btn primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================== -->
+  <!-- VIEW 2 · capability matrix -->
+  <!-- ============================================================== -->
+  <section class="view" id="view-matrix">
+    <div class="view-head">
+      <div>
+        <div class="view-title">能力矩阵 · Role × Verb</div>
+        <div class="view-sub">8 active L4 verbs · 4 disabled (greyed) · click cell to view trace</div>
+      </div>
+      <div class="view-actions">
+        <button class="btn">按动词排序</button>
+        <button class="btn">按角色排序</button>
+        <button class="btn"><svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>导出 CSV</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="matrix-toolbar">
+        <span style="font-family:var(--font-mono);font-size:11px">实体类: <b style="color:var(--cyan)">Enterprise</b></span>
+        <button class="btn" style="padding:4px 10px;font-size:11.5px">切换实体 ▾</button>
+        <div class="legend">
+          <span class="legend-item"><span class="perm-cell allow">✓</span>全量</span>
+          <span class="legend-item"><span class="perm-cell cond">◐</span>条件</span>
+          <span class="legend-item"><span class="perm-cell deny">—</span>无</span>
+          <span class="legend-item"><span class="perm-cell" style="background:rgba(251,113,133,0.16);color:var(--rose)">⛔</span>显式 deny</span>
+        </div>
+      </div>
+
+      <table class="matrix-tbl">
+        <thead>
+          <tr>
+            <th class="role-h">角色 (部门)</th>
+            <th class="verb-h">View<br/><span style="opacity:0.6;font-size:9px">L4-01</span></th>
+            <th class="verb-h">Edit<br/><span style="opacity:0.6;font-size:9px">L4-02</span></th>
+            <th class="verb-h">Create<br/><span style="opacity:0.6;font-size:9px">L4-03</span></th>
+            <th class="verb-h">Delete<br/><span style="opacity:0.6;font-size:9px">L4-04</span></th>
+            <th class="verb-h">Export<br/><span style="opacity:0.6;font-size:9px">L4-07</span></th>
+            <th class="verb-h">Delegate<br/><span style="opacity:0.6;font-size:9px">L4-09</span></th>
+            <th class="verb-h">Audit<br/><span style="opacity:0.6;font-size:9px">L4-10</span></th>
+            <th class="verb-h">Subscribe<br/><span style="opacity:0.6;font-size:9px">L4-13</span></th>
+            <th class="verb-h cell-disabled">Approve<br/><span style="opacity:0.5;font-size:9px">v2.5</span></th>
+            <th class="verb-h cell-disabled">Share<br/><span style="opacity:0.5;font-size:9px">v2.5</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="role"><span class="role-icon">⚙ 管理员 <span class="dept">系统角色</span></span></td>
+            <td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">📋 PM组 <span class="dept">政务一部 / 政务二部</span></span></td>
+            <td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell cond">◐</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">📊 销售运营 <span class="dept">商业一部</span></span></td>
+            <td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell cond">◐</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">💼 销售 <span class="dept">政务一部</span></span></td>
+            <td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">💰 财务 <span class="dept">财务部</span></span></td>
+            <td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">🧑 HR <span class="dept">HR 部</span></span></td>
+            <td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">📌 PM组负责人 <span class="dept">政务一部</span></span></td>
+            <td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell allow">✓</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell allow">✓</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">🛡 临时工 <span class="dept">—</span></span></td>
+            <td><span class="perm-cell" style="background:rgba(251,113,133,0.16);color:var(--rose)">⛔</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+          <tr>
+            <td class="role"><span class="role-icon">🤖 Agent (delegated) <span class="dept">由 Owner 派生</span></span></td>
+            <td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell cond">◐</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell deny">—</span></td><td><span class="perm-cell cond">◐</span></td>
+            <td class="cell-disabled"><span class="perm-cell">—</span></td><td class="cell-disabled"><span class="perm-cell">—</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================================================== -->
+  <!-- VIEW 3 · 部门继承 -->
+  <!-- ============================================================== -->
+  <section class="view" id="view-dept">
+    <div class="view-head">
+      <div>
+        <div class="view-title">部门继承 · PM组</div>
+        <div class="view-sub">role × department binding · canView body 自动注入 departmentInScope 闭包</div>
+      </div>
+      <div class="view-actions">
+        <button class="btn">仅看叶子部门</button>
+        <button class="btn primary">保存</button>
+      </div>
+    </div>
+
+    <div class="dept-shell">
+      <!-- left · selector -->
+      <div class="card">
+        <div class="col-head">
+          <div>角色所属部门 (Role × Department)</div>
+          <button class="btn" style="padding:3px 10px;font-size:11px">+ 关联部门</button>
+        </div>
+        <div class="dept-list">
+          <div class="dept-row checked"><span class="of-chip-x"></span>政务事业群<span class="ct">2 子部门 · 5,847</span></div>
+          <div class="dept-row checked lvl1"><span class="of-chip-x"></span>政务一部<span class="ct">1,243</span></div>
+          <div class="dept-row lvl2"><span class="of-chip-x"></span>政务一部·电子政务组<span class="ct">312</span></div>
+          <div class="dept-row lvl2"><span class="of-chip-x"></span>政务一部·数据治理组<span class="ct">487</span></div>
+          <div class="dept-row checked lvl1"><span class="of-chip-x"></span>政务二部<span class="ct">892</span></div>
+          <div class="dept-row lvl2"><span class="of-chip-x"></span>政务二部·智慧城市组<span class="ct">540</span></div>
+
+          <div class="dept-row"><span class="of-chip-x"></span>商业事业群<span class="ct">3 子部门 · 4,128</span></div>
+          <div class="dept-row lvl1"><span class="of-chip-x"></span>商业一部<span class="ct">1,876</span></div>
+          <div class="dept-row lvl1"><span class="of-chip-x"></span>商业二部<span class="ct">1,254</span></div>
+          <div class="dept-row lvl1"><span class="of-chip-x"></span>商业三部<span class="ct">998</span></div>
+
+          <div class="dept-row"><span class="of-chip-x"></span>支撑部<span class="ct">3 子部门 · 1,205</span></div>
+          <div class="dept-row lvl1"><span class="of-chip-x"></span>HR 部<span class="ct">98</span></div>
+          <div class="dept-row lvl1"><span class="of-chip-x"></span>财务部<span class="ct">312</span></div>
+          <div class="dept-row lvl1"><span class="of-chip-x"></span>法务部<span class="ct">87</span></div>
+        </div>
+      </div>
+
+      <!-- right · preview -->
+      <div class="card preview-card">
+        <div class="col-head"><div>可见范围 · 闭包预览</div><span style="font-family:var(--font-mono);font-size:10.5px;color:var(--cyan)">2 部门 · 闭包后 1,339 records</span></div>
+
+        <div class="body" style="padding-top:14px">
+          <div class="scope-counts">
+            <div class="scope-count-card">
+              <div class="name">政务一部</div>
+              <div class="num">1,243 <span style="font-size:14px;color:var(--text-tertiary)">+ 子 799</span></div>
+              <div class="sub">本部门 + 2 子部门</div>
+            </div>
+            <div class="scope-count-card">
+              <div class="name">政务二部</div>
+              <div class="num">892 <span style="font-size:14px;color:var(--text-tertiary)">+ 子 540</span></div>
+              <div class="sub">本部门 + 1 子部门</div>
+            </div>
+          </div>
+
+          <div style="font-size:11.5px;color:var(--text-tertiary);font-family:var(--font-mono);margin-bottom:8px;letter-spacing:0.04em;text-transform:uppercase">canView body · 注入分支预览</div>
+<div class="sparql-pre"><span class="comment"># 原 canView body (保留 v3 三条)</span>
+isOwnerOf(<span class="var">?p</span>, <span class="var">?r</span>) -&gt; <span class="pred">canView</span>(<span class="var">?p</span>, <span class="var">?r</span>) .
+hasAuthorityOver(<span class="var">?p</span>, <span class="var">?r</span>) -&gt; <span class="pred">canView</span>(<span class="var">?p</span>, <span class="var">?r</span>) .
+isStakeholderOf(<span class="var">?p</span>, <span class="var">?r</span>) -&gt; <span class="pred">canView</span>(<span class="var">?p</span>, <span class="var">?r</span>) .
+
+<span class="new"># v2 新增：部门继承</span>
+<span class="var">?p</span>  lx:belongsToDepartment  <span class="var">?d_p</span> .
+<span class="var">?r</span>  lx:belongsToDepartment  <span class="var">?d_r</span> .
+<span class="var">?d_p</span> lx:departmentInScope    <span class="var">?d_r</span> .
+   <span class="kw">FILTER</span> ( <span class="var">?d_p</span> IN (
+       &lt;dept/政务一部&gt;, &lt;dept/政务二部&gt;
+   ) )
+   <span class="kw">FILTER</span> ( <span class="var">?max_depth</span> &lt;= 100 )
+
+<span class="new"># v2 新增：Agent 委托链 (spec §11.4.2)</span>
+actsOnBehalfOf(<span class="var">?a</span>, <span class="var">?owner</span>) ^
+  <span class="pred">canView</span>(<span class="var">?owner</span>, <span class="var">?r</span>) ^
+  delegatedPermissionScope(<span class="var">?a</span>, <span class="var">?role</span>) ^
+  roleAppliesTo(<span class="var">?role</span>, <span class="var">?r</span>)
+  -&gt; <span class="pred">canView</span>(<span class="var">?a</span>, <span class="var">?r</span>) .</div>
+
+          <div style="margin-top:14px;padding:11px 14px;border-radius:8px;background:rgba(52,211,153,0.06);border:1px solid rgba(52,211,153,0.20);font-size:12px;color:var(--text-secondary)">
+            <span style="color:var(--emerald);font-weight:600;font-family:var(--font-mono)">✓ Oracle 验证通过</span>
+            &nbsp;Openllet 在 fixture ABox 上对 PM组 的 canView 扩展集与本配置生成的 SPARQL 实跑结果集一致 (1,339 / 1,339)
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================== -->
+  <!-- VIEW 4 · audit -->
+  <!-- ============================================================== -->
+  <section class="view" id="view-audit">
+    <div class="view-head">
+      <div>
+        <div class="view-title">注入审计 · 单次查询溯源</div>
+        <div class="view-sub">chain log + SWRL 触发分支 + Oracle 对照</div>
+      </div>
+      <div class="view-actions">
+        <button class="btn"><svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>上一条</button>
+        <button class="btn">下一条 <svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg></button>
+        <button class="btn primary">导出审计包</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="audit-head">
+        <span class="qid">Q-2026-05-09-00347</span>
+        <span class="qtxt">"查 政务一部 5 月签的合同"</span>
+        <div class="meta" style="width:100%">
+          <span>身份: <b>agent-007</b></span>
+          <span>委托人: <b>zhangsan@gov.lanxiang</b></span>
+          <span>角色: <b>PM组</b></span>
+          <span>策略指纹: <b>sha256:7a3b…e201</b></span>
+          <span>L4 active: <b>8</b></span>
+          <span>Deny: <b>1 applied</b></span>
+        </div>
+      </div>
+
+      <div class="chain">
+
+        <div class="step ok">
+          <div class="step-num">1</div>
+          <div class="step-body">
+            <div class="step-title">NL → Intent <span class="tag ok">42ms</span></div>
+            <div class="step-detail">查询类型: <b style="color:var(--text-primary)">实例集合</b> · 主体: <b style="color:var(--text-primary)">Contract</b> · 过滤条件: <b style="color:var(--text-primary)">department=政务一部 AND month=5</b></div>
+          </div>
+        </div>
+
+        <div class="step ok">
+          <div class="step-num">2</div>
+          <div class="step-body">
+            <div class="step-title">Align <span class="tag ok">38ms</span></div>
+            <div class="step-detail">
+              <div class="row tt">→ <span style="color:var(--magenta)">lx:Contract</span></div>
+              <div class="row tt">→ <span style="color:var(--magenta)">lx:signedDate</span> · <span style="color:var(--magenta)">lx:belongsToDepartment</span></div>
+              <div class="row tt">→ <span style="color:var(--magenta)">lx:contractAmount</span> · <span style="color:var(--magenta)">lx:counterparty</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step ok">
+          <div class="step-num">3</div>
+          <div class="step-body">
+            <div class="step-title">SPARQL Generate (LLM) <span class="tag">claude-opus-4-7</span> <span class="tag ok">1.2s</span></div>
+            <div class="step-detail" style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)">
+              SELECT ?c ?signed_date ?counterparty WHERE { ?c rdf:type lx:Contract ; lx:signedDate ?signed_date ; ... }
+              <span class="diff-toggle"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>展开完整 SPARQL</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="step ok">
+          <div class="step-num">4</div>
+          <div class="step-body">
+            <div class="step-title">OBAC Patcher <span class="tag">canView · combinator=AND</span> <span class="tag ok">8ms (cached)</span></div>
+            <div class="step-detail">
+              <div class="row ok">✓ <span>Agent 校验: agent-007 ∈ lx:Agent (whitelist)</span></div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);padding:6px 0 4px 22px">触发分支：</div>
+              <div class="branches">
+                <div class="row ok" style="padding-left:22px">✓ <b style="color:var(--text-primary)">部门继承</b> · 政务一部 → 政务一部 (departmentInScope 自反)</div>
+                <div class="row ok" style="padding-left:22px">✓ <b style="color:var(--text-primary)">委托链</b> · agent-007 ─actsOnBehalfOf─&gt; zhangsan ─hasAuthorityOver─&gt; ?r</div>
+                <div class="row no" style="padding-left:22px">✗ Owner&nbsp;&nbsp;&nbsp;&nbsp;不命中（zhangsan 非合同所有者）</div>
+                <div class="row no" style="padding-left:22px">✗ Stakeholder 不命中</div>
+              </div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);padding:8px 0 4px 22px">Deny 检查：</div>
+              <div class="row ok" style="padding-left:22px">✓ DENY-01 通过 (Contract 不含 SalaryRecord 字段)</div>
+              <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);padding:8px 0 4px 22px">字段脱敏：</div>
+              <div class="row tt" style="padding-left:22px">→ <span style="color:var(--magenta)">lx:counterparty.contactPhone</span> &nbsp;&nbsp;<span style="color:var(--magenta)">phone mask</span> &nbsp;<span style="opacity:0.6">(138****8888)</span></div>
+              <div class="row tt" style="padding-left:22px">→ <span style="color:var(--magenta)">lx:counterparty.idcard</span> &nbsp;&nbsp;<span style="color:var(--magenta)">idcard mask</span> &nbsp;<span style="opacity:0.6">(110105********1234)</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="step ok">
+          <div class="step-num">5</div>
+          <div class="step-body">
+            <div class="step-title">SPARQL Final <span class="tag ok">+58 lines patched</span></div>
+            <div class="step-detail" style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)">
+              注入了 OBAC pattern (28 lines) + 字段 mask BIND (16 lines) + Deny FILTER (4 lines)
+              <span class="diff-toggle"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>展开 DIFF vs LLM 原文</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="step ok">
+          <div class="step-num">6</div>
+          <div class="step-body">
+            <div class="step-title">Ontop → SQL <span class="tag ok">12ms</span></div>
+            <div class="step-detail" style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary)">
+              SQL 长度: 86 lines · joins: 7 · 含 v_department_in_scope CTE
+              <span class="diff-toggle"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>展开 SQL</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="step ok">
+          <div class="step-num">7</div>
+          <div class="step-body">
+            <div class="step-title">PG 结果 <span class="tag ok">87ms</span></div>
+            <div class="step-detail">
+              <span style="color:var(--text-primary);font-weight:600;font-size:14px;font-family:var(--font-display)">123 rows</span>
+              <span style="color:var(--text-tertiary);font-family:var(--font-mono);font-size:11px;margin-left:10px">其中 12 行的"对方联系电话"被 phone mask 应用</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="oracle-bar">
+        <span class="ok-pill">✓ ORACLE OK</span>
+        <span>Openllet 在测试 ABox 上对 (agent-007, *) 计算的 canView 扩展集与本次 SPARQL 在 PG 上的实跑结果集一致 (123 / 123)</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================== -->
+  <!-- VIEW 5 · lint dashboard -->
+  <!-- ============================================================== -->
+  <section class="view" id="view-lint">
+    <div class="view-head">
+      <div>
+        <div class="view-title">策略 Lint 仪表板</div>
+        <div class="view-sub">make sync-ontology · 最近构建 2026-05-09 14:32:11 · sha256:7a3b…e201</div>
+      </div>
+      <div class="view-actions">
+        <button class="btn"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 0 18 0M21 12L3 12"/></svg>重新跑 lint</button>
+        <button class="btn">下载报告</button>
+      </div>
+    </div>
+
+    <!-- top stats -->
+    <div class="lint-grid">
+      <div class="lint-stat">
+        <div class="label">Active 谓词</div>
+        <div class="num">39<span class="denom">/62</span></div>
+        <div class="sub">L1=7 · L2=22 · L3=7 · L4=8</div>
+        <div class="badge-status">v2 baseline</div>
+      </div>
+      <div class="lint-stat ok">
+        <div class="label">规则总数</div>
+        <div class="num">47</div>
+        <div class="sub">SWRL Horn rules + 2 deny</div>
+        <div class="badge-status">不可达 0 ✓</div>
+      </div>
+      <div class="lint-stat warn">
+        <div class="label">零绑定谓词</div>
+        <div class="num">2</div>
+        <div class="sub">TBox 已声明但 ABox 0 实例</div>
+        <div class="badge-status warn">⚠ 警告</div>
+      </div>
+      <div class="lint-stat ok">
+        <div class="label">OWL 2 QL Profile</div>
+        <div class="num">✓</div>
+        <div class="sub">Apache Jena 5.x ProfileChecker</div>
+        <div class="badge-status">违规 0</div>
+      </div>
+    </div>
+
+    <div class="lint-grid">
+      <div class="lint-stat ok">
+        <div class="label">Openllet 一致性</div>
+        <div class="num">✓</div>
+        <div class="sub">openllet-cli-2.6.5 · 4.7s</div>
+        <div class="badge-status">无冲突类</div>
+      </div>
+      <div class="lint-stat">
+        <div class="label">子属性闭包</div>
+        <div class="num">12</div>
+        <div class="sub">SubObjectPropertyOf 公理 → JSON</div>
+        <div class="badge-status">canEdit ⊆ canView 等</div>
+      </div>
+      <div class="lint-stat">
+        <div class="label">Deny rules</div>
+        <div class="num">2</div>
+        <div class="sub">DENY-01 (idcard) · DENY-02 (phone)</div>
+        <div class="badge-status">applied</div>
+      </div>
+      <div class="lint-stat">
+        <div class="label">Inferred triples</div>
+        <div class="num">8.2k</div>
+        <div class="sub">→ ontology/derived/inferred.nt</div>
+        <div class="badge-status">cached</div>
+      </div>
+    </div>
+
+    <!-- warning detail -->
+    <div class="lint-section card">
+      <div class="col-head">
+        <div style="font-family:var(--font-display);font-size:14px;color:var(--text-primary);font-weight:600;text-transform:none;letter-spacing:0">警告详情</div>
+        <div class="right"><span>2 warnings</span> · <span>5 info</span></div>
+      </div>
+      <div class="warn-list">
+
+        <div class="warn-row">
+          <div class="ic warn">⚠</div>
+          <div class="body">
+            <div class="ttl">L2-13 servesCustomer · 零绑定</div>
+            <div class="meta">TBox 已声明谓词但 ABox 0 实例 · 规则 L4-13 canSubscribe 引用其作为 body atom，将导致零结果</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);align-self:center">查看引用链 →</div>
+        </div>
+
+        <div class="warn-row">
+          <div class="ic warn">⚠</div>
+          <div class="body">
+            <div class="ttl">L2-14 locatedInRegion · 零绑定</div>
+            <div class="meta">TBox 已声明谓词但 ABox 0 实例 · 暂无下游引用，仅信息</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--cyan);align-self:center">查看引用链 →</div>
+        </div>
+
+        <div class="warn-row">
+          <div class="ic info">i</div>
+          <div class="body">
+            <div class="ttl">canApprove · 链式失活提示</div>
+            <div class="meta">TBox 缺 amount / approvalLimit 数据属性 · 解锁路径：扩 TBox + 激活 L2-15 · 影响 v2.5 milestone</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);align-self:center">v2.5</div>
+        </div>
+
+        <div class="warn-row">
+          <div class="ic info">i</div>
+          <div class="body">
+            <div class="ttl">canShare · 链式失活提示</div>
+            <div class="meta">缺谓词 shareScopeAllowed · 拟在 v2.5 引入</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);align-self:center">v2.5</div>
+        </div>
+
+        <div class="warn-row">
+          <div class="ic info">i</div>
+          <div class="body">
+            <div class="ttl">canDelegate · v2 重定义为 arity-2 简化版</div>
+            <div class="meta">原 v3 body (依赖 canApprove) 已替换为 actsOnBehalfOf + DelegatorRole 派生 · arity 升级延 v2.5</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-tertiary);align-self:center">spec §4.3</div>
+        </div>
+
+        <div class="warn-row">
+          <div class="ic ok">✓</div>
+          <div class="body">
+            <div class="ttl">L4-13 canSubscribe · 新增动词激活</div>
+            <div class="meta">TBox 已扩 SubscriptionRecord + 3 数据属性 · ABox 12 个订阅实例 · oracle 全分支命中</div>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:11px;color:var(--emerald);align-self:center">active</div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- oracle summary -->
+    <div class="lint-section card">
+      <div class="col-head">
+        <div style="font-family:var(--font-display);font-size:14px;color:var(--text-primary);font-weight:600;text-transform:none;letter-spacing:0">Oracle 测试</div>
+        <div class="right"><span>2026-05-09 14:35:02</span> · <span>对照 fixture ABox</span></div>
+      </div>
+      <div class="oracle-summary">
+        <div class="stat">
+          <div class="label">覆盖 (Agent×Resource)</div>
+          <div class="v">85</div>
+        </div>
+        <div class="stat">
+          <div class="label">动词覆盖</div>
+          <div class="v ok">8 / 8</div>
+        </div>
+        <div class="stat">
+          <div class="label">Patcher ↔ Oracle 一致性</div>
+          <div class="v ok">100%</div>
+        </div>
+        <div></div>
+        <button class="btn primary">查看完整对照表 →</button>
+      </div>
+      <div style="padding:14px 20px;font-size:12px;color:var(--text-secondary);font-family:var(--font-mono)">
+        <div>tests/fixtures/obac_oracle_abox.ttl · 50 资源 × 15 Agent</div>
+        <div style="color:var(--text-tertiary);margin-top:4px">每条 active L4 动词的所有 SWRL 分支均有 ≥3 条命中样本 + ≥2 条不命中样本</div>
+      </div>
+    </div>
+
+  </section>
+
+</div>
+
+<script>
+  // view switch
+  const navBtns = document.querySelectorAll('.nav-btn');
+  const views = document.querySelectorAll('.view');
+  navBtns.forEach(b => b.addEventListener('click', () => {
+    const v = b.dataset.view;
+    navBtns.forEach(x => x.classList.toggle('active', x === b));
+    views.forEach(x => x.classList.toggle('active', x.id === 'view-' + v));
+    window.scrollTo({top:0, behavior:'smooth'});
+  }));
+
+  // theme toggle
+  function toggleTheme() {
+    const h = document.documentElement;
+    const cur = h.getAttribute('data-theme');
+    const nxt = cur === 'dark' ? 'light' : 'dark';
+    h.setAttribute('data-theme', nxt);
+    document.getElementById('theme-lbl').textContent = nxt === 'dark' ? 'Dark' : 'Light';
+    document.getElementById('theme-ic').innerHTML = nxt === 'dark'
+      ? '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>'
+      : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+  }
+</script>
+</body>
+</html>

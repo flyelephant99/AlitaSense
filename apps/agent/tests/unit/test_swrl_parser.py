@@ -282,9 +282,9 @@ class TestASTHelpers:
 
 class TestRealOBACParse:
     def test_all_swrl_predicates_parse(self, real_obac_library) -> None:  # type: ignore[no-untyped-def]
-        """蓝象 23 SWRL 谓词应全部能解析（0 errors）。"""
+        """v3.1 SWRL 谓词应全部能解析（0 errors）。"""
         results = parse_library(real_obac_library)
-        assert len(results) == 23
+        assert len(results) == 24  # v3.1: +canSubscribe
         all_errors = []
         for pid, r in results.items():
             for err in r.errors:
@@ -292,11 +292,11 @@ class TestRealOBACParse:
         assert not all_errors, "解析错误：\n" + "\n".join(all_errors)
 
     def test_canview_parses_correctly(self, real_obac_library) -> None:  # type: ignore[no-untyped-def]
-        """L4-01 canView 应得到 2 条规则（M2.06 实测发现）。"""
+        """v3.1 L4-01 canView 应得到 5 条规则（v3 2 条 + 部门继承 + Agent 委托链 + isStakeholderOf）。"""
         canview = real_obac_library.by_id("L4-01")
         result = parse_predicate(canview)
         assert result.ok
-        assert len(result.rules) == 2
+        assert len(result.rules) == 5
         assert all(r.head.predicate == "canView" for r in result.rules)
 
     def test_canedit_has_axiom(self, real_obac_library) -> None:  # type: ignore[no-untyped-def]

@@ -133,6 +133,10 @@ class QueryPipeline:
         permission_verb: str = "canView",
         resource_var: str = "e",
         llm_provider: Any | None = None,
+        # v2 (M-OBAC2.5)：从 ontology/derived/* 加载的 lint 产物
+        obac_closure: dict[str, list[str]] | None = None,
+        obac_deny_rules: list[dict] | None = None,  # type: ignore[type-arg]
+        obac_policy_fingerprint: str | None = None,
     ) -> None:
         """
         Args:
@@ -144,6 +148,9 @@ class QueryPipeline:
             permission_verb: 注入的权限动词（默认 canView）
             resource_var: 原 SPARQL 中代表资源的变量名（默认 "e"）
             llm_provider: 原始 LLM provider（用于意图分类 + 对话回答）
+            obac_closure: 子属性闭包（lint_obac.py 产出 l4_subprop_closure.json）
+            obac_deny_rules: deny 规则列表（YAML 顶层 deny_rules section）
+            obac_policy_fingerprint: 策略 SHA256（policy_fingerprint.txt）
         """
         self._generator = generator
         self._tbox = tbox
@@ -153,6 +160,14 @@ class QueryPipeline:
         self._permission_verb = permission_verb
         self._resource_var = resource_var
         self._llm_provider = llm_provider
+        # v2
+        self._obac_closure = obac_closure or {}
+        self._obac_deny_rules = obac_deny_rules or []
+        self._obac_policy_fingerprint = obac_policy_fingerprint
+        # 构建 agent IRI 白名单：所有注册用户的 agent_iri（spec §5.6）
+        self._agent_iri_whitelist: frozenset[str] | None = (
+            frozenset(u.agent_iri for u in user_store) if user_store else None
+        )
 
     @property
     def obac_enabled(self) -> bool:
@@ -302,15 +317,21 @@ class QueryPipeline:
                     },
                 ))
             else:
+                # v2 (M-OBAC2.5)：删除 inject_ownership=False 后门（spec §5.6）
+                # 所有非 admin 用户都走完整 OBAC 注入；deny_list 用户的字段脱敏
+                # 在 OBAC pattern 之上叠加。
                 try:
                     patch_result = patch_sparql(
                         gen.text,
                         library=self._obac_library,  # type: ignore[arg-type]
-                        permission_verb=self._permission_verb,
+                        permission_verbs=self._permission_verb,
                         agent_iri=user.agent_iri,
                         resource_var=self._resource_var,
+                        closure=self._obac_closure or None,
+                        deny_rules=self._obac_deny_rules or None,
                         masked_predicates=user.masked_predicates(),
-                        inject_ownership=(user.scope_mode != "deny_list"),
+                        agent_iri_whitelist=self._agent_iri_whitelist,
+                        policy_fingerprint=self._obac_policy_fingerprint,
                     )
                 except (PatchError, SWRLCompileError) as e:
                     logger.warning("pipeline.obac failed: %s", e)

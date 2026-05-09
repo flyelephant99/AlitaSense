@@ -28,6 +28,7 @@ from ..db import close_pool, init_pool
 from ..db.user_loader import load_user_store_from_db
 from ..llm import LLMNotConfiguredError, make_provider_from_env
 from ..llm.fewshot import FewShotLibrary
+from ..obac.swrl_compiler import load_closure_json, load_fingerprint
 from ..obac.yaml_loader import load_obac_library
 from ..ontology.loader import load_tbox
 from ..ontology.summarizer import summarize_tbox
@@ -112,6 +113,55 @@ def _default_obac_yaml_path() -> Path:
     return _project_root() / "tests" / "obac_predicate_functions_builtin_v3.yaml"
 
 
+def _default_derived_dir() -> Path:
+    """OBAC v2 lint 产物目录（M-OBAC2.1 produces, M-OBAC2.5 consumes）。"""
+    return _project_root() / "ontology" / "derived"
+
+
+def _load_obac_v2_artifacts(yaml_path: Path) -> tuple[
+    dict[str, list[str]] | None,
+    list[dict] | None,  # type: ignore[type-arg]
+    str | None,
+]:
+    """读 lint 产出的 closure / deny_rules / fingerprint。
+    任何文件缺失只 warn，不阻塞启动（agent 仍能启起来，但 patcher 退化为 v1 行为）。
+    """
+    derived = _default_derived_dir()
+    closure_path = derived / "l4_subprop_closure.json"
+    fp_path = derived / "policy_fingerprint.txt"
+
+    closure: dict[str, list[str]] | None = None
+    fingerprint: str | None = None
+    deny_rules: list[dict] | None = None  # type: ignore[type-arg]
+
+    if closure_path.exists():
+        try:
+            closure = load_closure_json(closure_path)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("failed to load closure %s: %s", closure_path, e)
+    else:
+        logger.warning(
+            "closure not found at %s — run `make lint-obac` to enable v2 子属性 UNION",
+            closure_path,
+        )
+
+    if fp_path.exists():
+        try:
+            fingerprint = load_fingerprint(fp_path)
+        except Exception as e:  # noqa: BLE001
+            logger.warning("failed to load fingerprint %s: %s", fp_path, e)
+
+    if yaml_path.exists():
+        try:
+            import yaml as _yaml  # 局部 import，避免影响其它路径
+            raw = _yaml.safe_load(yaml_path.read_text("utf-8")) or {}
+            deny_rules = raw.get("deny_rules") or None
+        except Exception as e:  # noqa: BLE001
+            logger.warning("failed to extract deny_rules from %s: %s", yaml_path, e)
+
+    return closure, deny_rules, fingerprint
+
+
 def _default_users_yaml_path() -> Path:
     if USERS_YAML_ENV:
         return Path(USERS_YAML_ENV)
@@ -188,6 +238,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
         obac_on = state.obac_library is not None and state.user_store is not None
 
+        # v2 (M-OBAC2.5)：加载 lint 产出物，让 patcher 启用子属性 UNION + deny FILTER + fingerprint
+        obac_closure: dict[str, list[str]] | None = None
+        obac_deny_rules: list[dict] | None = None  # type: ignore[type-arg]
+        obac_fingerprint: str | None = None
+        if obac_on:
+            obac_closure, obac_deny_rules, obac_fingerprint = _load_obac_v2_artifacts(obac_path)
+
         if state.generator is not None:
             state.pipeline = QueryPipeline(
                 generator=state.generator,
@@ -196,15 +253,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
                 user_store=state.user_store if obac_on else None,
                 obac_library=state.obac_library if obac_on else None,
                 llm_provider=state.provider,
+                obac_closure=obac_closure,
+                obac_deny_rules=obac_deny_rules,
+                obac_policy_fingerprint=obac_fingerprint,
             )
 
         app.state.alita = state
         logger.info(
-            "boot complete: %dC / %d examples / llm=%s / obac=%s / users=%d",
+            "boot complete: %dC / %d examples / llm=%s / obac=%s "
+            "(closure=%s deny=%d fp=%s) / users=%d",
             len(state.tbox.classes),
             len(state.library),
             state.llm_status,
             "on" if obac_on else "off",
+            "on" if obac_closure else "off",
+            len(obac_deny_rules or []),
+            (obac_fingerprint[:18] + "…") if obac_fingerprint else "off",
             len(state.user_store) if state.user_store else 0,
         )
         yield

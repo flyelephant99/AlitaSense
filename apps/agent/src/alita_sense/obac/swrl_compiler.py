@@ -434,6 +434,216 @@ def _collect_predicates(
     return seen
 
 
+# ============================================================================
+# v2 (M-OBAC2.4) · 子属性闭包 expansion + 缓存 + deny rules
+# spec.obac.v2.md §5.1 / §5.3 / §5.5
+# ============================================================================
+
+# Module-level pattern cache. Keyed by tuple including library fingerprint
+# (passed by caller) — when fingerprint is None, caching is bypassed.
+_PATTERN_CACHE: dict[tuple, CompiledPattern] = {}
+
+
+def cache_clear() -> None:
+    """清空编译缓存（库重载或测试隔离用）。"""
+    _PATTERN_CACHE.clear()
+
+
+def cache_size() -> int:
+    return len(_PATTERN_CACHE)
+
+
+def _closure_subordinates(target: str, closure: dict[str, list[str]]) -> list[str]:
+    """closure[X] 是 X 的所有 super 属性。返回 X 列表使 target ∈ closure[X]。
+
+    例：closure = {"canEdit": ["canView"], "canDelete": ["canEdit", "canView"]}
+        target = "canView" → ["canDelete", "canEdit"]
+    """
+    return sorted(v for v, supers in closure.items() if target in supers)
+
+
+def compile_predicate_with_closure(  # type: ignore[no-untyped-def]
+    library: OBACLibrary,
+    target: str,
+    *,
+    closure: dict[str, list[str]],
+    subject_var: str = "agent",
+    object_var: str = "resource",
+    indent: int = 2,
+    max_depth: int = 8,
+    fingerprint: str | None = None,
+    include_disabled: bool = False,
+) -> CompiledPattern:
+    """target + 所有 active 子属性的规则 → 联合 UNION pattern。
+
+    例：compile_predicate_with_closure(lib, "canView", closure=...) →
+        canView 自身 5 条规则 ∪ canEdit body ∪ canDelete body ∪
+        canExport body ∪ canSubscribe body（仅 active 的子属性会进 UNION）。
+
+    Args:
+        closure: {sub_verb: [super_verb,...]}，由 lint_obac.py 产出
+            ontology/derived/l4_subprop_closure.json
+        fingerprint: spec/closure 的 SHA256（policy_fingerprint.txt）。
+            提供时启用缓存；None 时每次重算。
+        include_disabled: True 时 disabled 子属性也参与 UNION（默认 False）
+
+    spec.obac.v2.md §5.1 + §5.5
+    """
+    cache_key: tuple | None = None
+    if fingerprint is not None:
+        closure_key = tuple(sorted((k, tuple(v)) for k, v in closure.items()))
+        cache_key = (
+            fingerprint, target, max_depth, closure_key,
+            include_disabled, subject_var, object_var, indent,
+        )
+        cached = _PATTERN_CACHE.get(cache_key)
+        if cached is not None:
+            return cached
+
+    subs = _closure_subordinates(target, closure)
+    if not include_disabled:
+        subs = [
+            v for v in subs
+            if library.has(v) and library.by_name(v).is_active
+        ]
+
+    # 哪些动词真的有 SWRL 规则可编译（无规则的 primitive predicate 不能进 UNION）
+    ctx_probe = CompileContext(library=library)
+    candidates: list[str] = []
+    for v in [target] + subs:
+        if library.has(v) and ctx_probe.rules_for(v):
+            candidates.append(v)
+
+    if len(candidates) <= 1:
+        # 只有 target 本身（或更少）→ 退化为 plain compile_predicate
+        result = compile_predicate(
+            library, target,
+            subject_var=subject_var, object_var=object_var,
+            indent=indent, max_depth=max_depth,
+        )
+        if cache_key is not None:
+            _PATTERN_CACHE[cache_key] = result
+        return result
+
+    # 多动词 → 各自编译再 UNION
+    branches: list[str] = []
+    used_preds: set[str] = set()
+    expansion_trace: list[str] = []
+    for v in candidates:
+        sub_compiled = compile_predicate(
+            library, v,
+            subject_var=subject_var, object_var=object_var,
+            indent=indent + 2, max_depth=max_depth,
+        )
+        # 标注分支来源
+        annotated = f"{' ' * (indent + 2)}# verb={v}\n{sub_compiled.pattern}"
+        branches.append(annotated)
+        used_preds.update(sub_compiled.used_predicates)
+        expansion_trace.extend(sub_compiled.expansion_trace)
+        expansion_trace.append(f"closure-expand:{v}")
+
+    pattern = _wrap_union(branches, indent=indent)
+    result = CompiledPattern(
+        pattern=pattern,
+        used_predicates=tuple(sorted(used_preds)),
+        expansion_trace=tuple(expansion_trace),
+        namespace=library.namespace,
+    )
+    if cache_key is not None:
+        _PATTERN_CACHE[cache_key] = result
+    return result
+
+
+def compile_deny_pattern(
+    deny_rules: list[dict],  # type: ignore[type-arg]
+    target_verb: str,
+    library: OBACLibrary,
+    *,
+    subject_var: str = "agent",
+    object_var: str = "resource",
+    indent: int = 2,
+) -> str:
+    """deny_rules 中 applies_to == target_verb 的规则 → FILTER NOT EXISTS 块。
+
+    返回拼接好的 SPARQL 文本（多个 deny rule 各自一段），无匹配时返空字符串。
+    deny rule body atoms 用现有 _compile_atom 编译为 triple pattern；
+    不递归展开（deny 表达力限定在基本谓词 + 类成员 + builtins）。
+
+    spec.obac.v2.md §5.3
+    """
+    from .swrl_parser import parse  # 局部 import 避免循环
+
+    matching = [dr for dr in deny_rules if dr.get("applies_to") == target_verb]
+    if not matching:
+        return ""
+
+    pad = " " * indent
+    blocks: list[str] = []
+
+    caller_subject: Term = Variable(subject_var)
+    caller_object: Term = Variable(object_var)
+    ctx = CompileContext(library=library)
+
+    for dr in matching:
+        rule_body_text = dr.get("rule", "") or ""
+        if not rule_body_text.strip():
+            continue
+        # validate_safety=False：deny rule 的 head 变量由 patcher 外部绑定 (?agent / ?resource)
+        result = parse(rule_body_text, validate_safety=False)
+        if result.errors:
+            # parse 错误不静默；交由调用方（lint）拦截
+            continue
+        for rule in result.rules:
+            arity = len(rule.head.args)
+            if arity not in (1, 2):
+                # deny head 必须是 deny<Verb>(?subject) 或 deny<Verb>(?subject, ?resource)
+                continue
+            sub_map: dict[str, Term] = {}
+            # arity-1：仅绑定 subject；arity-2：subject + resource
+            head_targets: list[Term] = (
+                [caller_subject] if arity == 1
+                else [caller_subject, caller_object]
+            )
+            for h_arg, c_arg in zip(rule.head.args, head_targets):
+                if isinstance(h_arg, Variable):
+                    sub_map[h_arg.name] = c_arg
+
+            body_lines: list[str] = []
+            for atom in rule.body:
+                line = _compile_atom(
+                    atom, sub_map, ctx, depth=0, indent=indent + 4,
+                )
+                body_lines.append(line)
+
+            block = (
+                f"{pad}# DENY: {dr.get('id', '?')} "
+                f"({dr.get('summary', '').splitlines()[0][:80]})\n"
+                f"{pad}FILTER NOT EXISTS {{\n"
+                + "\n".join(body_lines) + "\n"
+                f"{pad}}}"
+            )
+            blocks.append(block)
+
+    return "\n".join(blocks)
+
+
+# ============================================================================
+# Closure / fingerprint 加载辅助
+# ============================================================================
+
+def load_closure_json(path) -> dict[str, list[str]]:  # type: ignore[no-untyped-def]
+    """从 ontology/derived/l4_subprop_closure.json 读子属性闭包。"""
+    import json
+    from pathlib import Path
+    return json.loads(Path(path).read_text("utf-8"))
+
+
+def load_fingerprint(path) -> str:  # type: ignore[no-untyped-def]
+    """从 ontology/derived/policy_fingerprint.txt 读策略指纹。"""
+    from pathlib import Path
+    return Path(path).read_text("utf-8").strip()
+
+
 __all__ = [
     "CompiledPattern",
     "CompileContext",
@@ -442,4 +652,11 @@ __all__ = [
     "SPARQL_FUNCTIONS",
     "ALL_SUPPORTED_BUILTINS",
     "compile_predicate",
+    # v2 additions (M-OBAC2.4)
+    "compile_predicate_with_closure",
+    "compile_deny_pattern",
+    "cache_clear",
+    "cache_size",
+    "load_closure_json",
+    "load_fingerprint",
 ]

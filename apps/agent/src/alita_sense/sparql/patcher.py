@@ -1,26 +1,35 @@
-"""SPARQL Patcher · M2.09。
+"""SPARQL Patcher · M2.09 + M-OBAC2.5。
 
 把 OBAC 约束注入到 LLM 生成的 SPARQL 上：
-  1. 调用 M2.08 compile_predicate 取得 pattern（含 ?agent / ?<resource_var>）
-  2. ?agent 占位符替换为 caller 提供的真实 Agent IRI 字面量
-  3. 把 pattern 注入到原 SPARQL 的 WHERE 块尾部
-  4. 字段脱敏：原 SPARQL 中命中 masked_predicates 的 triple 替为 BIND mask token
+  1. 对 permission_verbs 中每个动词：
+     - 若提供 closure：用 compile_predicate_with_closure 自动 UNION 子属性规则
+     - 否则用 compile_predicate
+  2. 多动词按 combinator (AND|OR) 组合
+  3. 调 compile_deny_pattern 把 deny FILTER NOT EXISTS 块拼到 OBAC pattern 末尾
+  4. ?agent 占位符替换为 caller 提供的真实 Agent IRI 字面量
+  5. 把 pattern 注入到原 SPARQL 的 WHERE 块尾部
+  6. 字段脱敏：原 SPARQL 中命中 masked_predicates 的 triple 替为 BIND mask token
 
-输入：SPARQL 字符串 + OBAC library + permission_verb + agent IRI + 资源变量名 +
-     可选 masked_predicates 列表
-输出：PatchResult（含 patched SPARQL + 注入的 pattern + chain log dict）
+v2 改造（spec.obac.v2.md §5）：
+  • 删除 inject_ownership=False 后门（§5.6）
+  • permission_verb → permission_verbs 列表 + combinator（§5.2）
+  • 集成 compile_predicate_with_closure / compile_deny_pattern（§5.1 / §5.3）
+  • 新增 agent_iri_whitelist 校验（§5.6）
+  • 新增 policy_fingerprint 注入 chain detail（§5.7）
 """
 
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 from ..obac.model import OBACLibrary
 from ..obac.swrl_compiler import (
     SWRLCompileError,
+    compile_deny_pattern,
     compile_predicate,
+    compile_predicate_with_closure,
 )
 
 
@@ -41,20 +50,39 @@ class PatchResult:
     """注入后的产物 + 思维链 detail。"""
 
     sparql: str
-    obac_pattern: str                # 注入的纯 OBAC pattern（debug 用）
-    permission_verb: str             # canView / canEdit / ...
+    obac_pattern: str                       # 注入的纯 OBAC pattern（debug 用）
+    permission_verbs: tuple[str, ...]        # v2: 列表（v1: 单值仍兼容）
     agent_iri: str
     masked_predicates: tuple[str, ...] = ()
     mask_token: str = ""
+    # v2 (M-OBAC2.5)：
+    combinator: str = "AND"                  # 多动词组合方式
+    deny_rules_applied: tuple[str, ...] = ()  # 触发的 deny rule id
+    closure_used: bool = False                # 是否做了子属性 UNION 展开
+    policy_fingerprint: str = ""              # YAML+closure SHA256
+    library_version: str = ""                 # OBAC YAML spec_version
+    active_l4_count: int = 0                  # L4 active 动词数
+
+    @property
+    def permission_verb(self) -> str:
+        """v1 兼容属性：返回 verbs 列表的首项。"""
+        return self.permission_verbs[0] if self.permission_verbs else ""
 
     def chain_detail(self) -> dict[str, Any]:
         """供 Pipeline ChainStep.detail 使用的结构化日志。"""
         return {
-            "permission_verb": self.permission_verb,
+            "permission_verb": self.permission_verb,    # v1 兼容
+            "permission_verbs": list(self.permission_verbs),
+            "combinator": self.combinator,
             "agent_iri": self.agent_iri,
             "masked_predicates": list(self.masked_predicates),
             "mask_token": self.mask_token,
             "obac_pattern_preview": self.obac_pattern[:300],
+            "deny_rules_applied": list(self.deny_rules_applied),
+            "closure_used": self.closure_used,
+            "policy_fingerprint": self.policy_fingerprint,
+            "library_version": self.library_version,
+            "active_l4_count": self.active_l4_count,
         }
 
 
@@ -66,75 +94,161 @@ def patch_sparql(
     sparql: str,
     *,
     library: OBACLibrary,
-    permission_verb: str = "canView",
+    permission_verbs: str | list[str] | tuple[str, ...] = "canView",
+    combinator: str = "AND",
     agent_iri: str,
     resource_var: str = "e",
+    closure: dict[str, list[str]] | None = None,
+    deny_rules: list[dict] | None = None,  # type: ignore[type-arg]
     masked_predicates: frozenset[str] | None = None,
     mask_token: str = "●●●●",
-    inject_ownership: bool = True,
+    agent_iri_whitelist: frozenset[str] | None = None,
+    policy_fingerprint: str | None = None,
 ) -> PatchResult:
-    """注入 OBAC 约束 + 字段脱敏到 SPARQL。
+    """注入 OBAC 约束 + 字段脱敏到 SPARQL（v2，spec.obac.v2.md §5）。
 
     Args:
         sparql: LLM 生成的原 SPARQL（M1.13）
         library: OBAC 库（M2.06）
-        permission_verb: L4 权限谓词名（默认 canView）
+        permission_verbs: L4 权限谓词名（单值或列表）。默认 canView。
+        combinator: 多动词组合方式 AND（默认）/OR。AND = 全部满足；OR = 任一满足。
         agent_iri: 当前 Agent 的实例 IRI（不带尖括号；patcher 自动加）
         resource_var: 原 SPARQL 中代表受保护资源的变量名（不带 ?）
+        closure: 子属性闭包 {sub: [supers]}，由 lint_obac.py 产出。提供时
+            自动 UNION 展开（spec §5.1）。
+        deny_rules: deny 规则列表（YAML 顶层 deny_rules section）。提供时
+            按 applies_to 匹配，发射 FILTER NOT EXISTS 块（spec §5.3）。
         masked_predicates: 当前 user scope 之外的属性 IRI 集合，命中将脱敏
         mask_token: 脱敏 token，默认 ●●●●
-        inject_ownership: 是否注入资源级 canView UNION pattern（默认 True）；
-            deny_list 用户只需字段脱敏，传 False 跳过步骤 1-3。
+        agent_iri_whitelist: agent IRI 白名单。None=不校验；非 None 时
+            agent_iri 必须 ∈ whitelist 否则抛 PatchError（spec §5.6 防 IRI 伪造）
+        policy_fingerprint: 策略 SHA256，写入 chain detail 供审计（spec §5.7）
 
     Returns:
-        PatchResult（含 patched sparql + 元数据）
+        PatchResult（含 patched sparql + chain log 元数据）
 
     Raises:
-        PatchError: SPARQL 无 WHERE / 不平衡 / OBAC 编译失败
+        PatchError: SPARQL 无 WHERE / 不平衡 / OBAC 编译失败 / agent_iri 非法
+
+    v2 变更：
+      • 删除 inject_ownership=False 后门（§5.6）：所有非 admin 用户均走完整注入
+      • permission_verb → permission_verbs 列表
+      • 集成 compile_predicate_with_closure / compile_deny_pattern
     """
     if not sparql or not sparql.strip():
         raise PatchError("empty SPARQL")
     if not agent_iri:
         raise PatchError("agent_iri is required")
+    if combinator not in ("AND", "OR"):
+        raise PatchError(f"combinator must be AND or OR, got {combinator!r}")
+
+    # 归一化 verbs
+    if isinstance(permission_verbs, str):
+        verbs: tuple[str, ...] = (permission_verbs,)
+    else:
+        verbs = tuple(permission_verbs)
+    if not verbs:
+        raise PatchError("permission_verbs is empty")
+
+    # --- Step 0: agent IRI 校验 ---
+    if agent_iri_whitelist is not None and agent_iri not in agent_iri_whitelist:
+        raise PatchError(
+            f"agent_iri {agent_iri!r} not in whitelist (size={len(agent_iri_whitelist)})"
+        )
 
     masked = frozenset(masked_predicates or ())
 
-    if inject_ownership:
-        # --- Step 1: 编译 OBAC pattern ---
-        try:
-            compiled = compile_predicate(
+    # --- Step 1: 逐动词编译 OBAC pattern ---
+    try:
+        verb_patterns: list[str] = []
+        for verb in verbs:
+            if closure:
+                cp = compile_predicate_with_closure(
+                    library,
+                    verb,
+                    closure=closure,
+                    subject_var="_obac_agent",
+                    object_var=resource_var,
+                    fingerprint=policy_fingerprint,
+                )
+            else:
+                cp = compile_predicate(
+                    library,
+                    verb,
+                    subject_var="_obac_agent",
+                    object_var=resource_var,
+                )
+            verb_patterns.append(cp.pattern)
+    except SWRLCompileError as e:
+        raise PatchError(f"OBAC compile failed: {e}") from e
+
+    # --- Step 2: 多动词组合 ---
+    if len(verb_patterns) == 1:
+        combined_obac = verb_patterns[0]
+    elif combinator == "AND":
+        combined_obac = "\n".join(verb_patterns)
+    else:  # OR
+        combined_obac = _combine_or(verb_patterns)
+
+    # --- Step 3: 追加 deny FILTER NOT EXISTS 块 ---
+    deny_applied: list[str] = []
+    if deny_rules:
+        deny_blocks: list[str] = []
+        for verb in verbs:
+            block = compile_deny_pattern(
+                deny_rules,
+                verb,
                 library,
-                permission_verb,
-                subject_var="_obac_agent",   # 内部固定名，避免与原 SPARQL 撞
+                subject_var="_obac_agent",
                 object_var=resource_var,
             )
-        except SWRLCompileError as e:
-            raise PatchError(f"OBAC compile failed: {e}") from e
+            if block:
+                deny_blocks.append(block)
+                # 记录被触发的 deny rule id
+                for dr in deny_rules:
+                    if dr.get("applies_to") == verb:
+                        deny_applied.append(dr.get("id", "?"))
+        if deny_blocks:
+            combined_obac = combined_obac + "\n" + "\n".join(deny_blocks)
 
-        pattern = compiled.pattern
+    # --- Step 4: ?_obac_agent → 真实 agent IRI ---
+    pattern_with_iri = _substitute_var_with_iri(combined_obac, "_obac_agent", agent_iri)
 
-        # --- Step 2: ?_obac_agent → agent IRI 字面量 ---
-        pattern_with_iri = _substitute_var_with_iri(pattern, "_obac_agent", agent_iri)
+    # --- Step 5: 注入到 WHERE 块 ---
+    annotation_verb = "+".join(verbs) + (f" ({combinator})" if len(verbs) > 1 else "")
+    patched = _inject_into_where(sparql, pattern_with_iri, annotation_verb)
 
-        # --- Step 3: 注入到 WHERE 块 ---
-        patched = _inject_into_where(sparql, pattern_with_iri, permission_verb)
-        obac_pattern = pattern_with_iri
-    else:
-        patched = sparql
-        obac_pattern = ""
-
-    # --- Step 4: 字段脱敏 ---
+    # --- Step 6: 字段脱敏 ---
     if masked:
         patched = _mask_predicates(patched, masked, mask_token)
 
+    # --- 元数据 ---
     return PatchResult(
         sparql=patched,
-        obac_pattern=obac_pattern,
-        permission_verb=permission_verb,
+        obac_pattern=pattern_with_iri,
+        permission_verbs=verbs,
+        combinator=combinator,
         agent_iri=agent_iri,
         masked_predicates=tuple(sorted(masked)),
         mask_token=mask_token if masked else "",
+        deny_rules_applied=tuple(deny_applied),
+        closure_used=bool(closure),
+        policy_fingerprint=policy_fingerprint or "",
+        library_version=library.spec_version,
+        active_l4_count=sum(1 for p in library.permission_verbs() if p.is_active),
     )
+
+
+def _combine_or(patterns: list[str]) -> str:
+    """多动词 OR 组合：用 SPARQL UNION 包裹各动词 pattern。"""
+    pad = "  "
+    inner_pad = "    "
+    blocks: list[str] = []
+    for p in patterns:
+        lines = p.splitlines()
+        indented = "\n".join(inner_pad + ln.lstrip() for ln in lines)
+        blocks.append(pad + "{\n" + indented + "\n" + pad + "}")
+    return "\n" + (pad + "UNION\n").join(blocks)
 
 
 # ============================================================================

@@ -59,7 +59,7 @@ class TestBasicInjection:
         result = patch_sparql(
             original,
             library=_simple_canview_lib(),
-            permission_verb="canView",
+            permission_verbs="canView",
             agent_iri="http://x/agent/u1",
             resource_var="e",
         )
@@ -276,7 +276,7 @@ class TestPatchResult:
         result = patch_sparql(
             "SELECT ?e WHERE { ?e a <http://x/E> }",
             library=_simple_canview_lib(),
-            permission_verb="canView",
+            permission_verbs="canView",
             agent_iri="http://x/agent/u1",
             resource_var="e",
         )
@@ -397,7 +397,7 @@ class TestRealLanxiang:
         result = patch_sparql(
             original,
             library=real_obac_library,
-            permission_verb="canView",
+            permission_verbs="canView",
             agent_iri="http://lanxiang.com/data/agent/user_admin",
             resource_var="e",
         )
@@ -412,7 +412,7 @@ class TestRealLanxiang:
         result = patch_sparql(
             "SELECT ?e WHERE { ?e a <http://x/E> }",
             library=real_obac_library,
-            permission_verb="canEdit",
+            permission_verbs="canEdit",
             agent_iri="http://x/u1",
             resource_var="e",
         )

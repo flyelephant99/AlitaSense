@@ -33,28 +33,28 @@ class TestRealOBAC:
         assert isinstance(real_obac_library, OBACLibrary)
 
     def test_predicate_count(self, real_obac_library: OBACLibrary) -> None:
-        # M1.03 + M2.06 实测 62 条
-        assert len(real_obac_library) == 62
+        # v3.1 (M-OBAC2.1): +L2-31 subscribesTo / +L2-32 hasSubscriptionScope / +L4-13 canSubscribe
+        assert len(real_obac_library) == 65
 
     def test_layer_distribution(self, real_obac_library: OBACLibrary) -> None:
-        """L1 (10) + L2 (30) + L3 (10) + L4 (12) = 62 — 实测对齐。"""
+        """v3.1: L1 (10) + L2 (32) + L3 (10) + L4 (13) = 65。"""
         stats = real_obac_library.stats()
         assert stats["layer_L1"] == 10
-        assert stats["layer_L2"] == 30
+        assert stats["layer_L2"] == 32
         assert stats["layer_L3"] == 10
-        assert stats["layer_L4"] == 12
-        assert stats["total"] == 62
+        assert stats["layer_L4"] == 13
+        assert stats["total"] == 65
 
     def test_syntax_distribution(self, real_obac_library: OBACLibrary) -> None:
-        """39 owl_axiom + 23 owl_swrl = 62。"""
+        """v3.1: 41 owl_axiom + 24 owl_swrl = 65（+L2-31/L2-32 axiom, +L4-13 swrl）。"""
         stats = real_obac_library.stats()
-        assert stats["syntax_owl_axiom"] == 39
-        assert stats["syntax_owl_swrl"] == 23
+        assert stats["syntax_owl_axiom"] == 41
+        assert stats["syntax_owl_swrl"] == 24
 
     def test_metadata_extracted(self, real_obac_library: OBACLibrary) -> None:
         meta = real_obac_library.metadata
         assert meta.spec_id == "LX-OBAC-SPEC-001"
-        assert meta.spec_version == "v3.0"
+        assert meta.spec_version == "v3.1"
         assert meta.namespace == "http://lanxiang.com/obac/ontology/v1#"
 
     def test_namespace_property(self, real_obac_library: OBACLibrary) -> None:
@@ -74,15 +74,16 @@ class TestRealOBAC:
         assert canedit.layer == "L4"
         assert canedit.is_swrl
 
-    def test_l4_has_all_12_permission_verbs(self, real_obac_library: OBACLibrary) -> None:
-        """L4 应有 12 个 can* 动词。"""
+    def test_l4_has_all_13_permission_verbs(self, real_obac_library: OBACLibrary) -> None:
+        """v3.1: L4 应有 13 个 can* 动词（v3 12 + canSubscribe）。"""
         l4 = real_obac_library.by_layer("L4")
-        assert len(l4) == 12
+        assert len(l4) == 13
         names = {p.name for p in l4}
         expected_verbs = {
             "canView", "canEdit", "canCreate", "canDelete",
             "canApprove", "canReject", "canExport", "canShare",
             "canDelegate", "canAudit", "canAssign", "canArchive",
+            "canSubscribe",  # v3.1 新增
         }
         assert expected_verbs <= names
 
@@ -92,33 +93,33 @@ class TestRealOBAC:
         assert partof.is_axiom
         assert "TransitiveObjectProperty" in partof.source_code
 
-    def test_swrl_predicates_are_23(self, real_obac_library: OBACLibrary) -> None:
-        assert len(real_obac_library.swrl_predicates()) == 23
+    def test_swrl_predicates_are_24(self, real_obac_library: OBACLibrary) -> None:
+        # v3.1: +canSubscribe (L4-13)
+        assert len(real_obac_library.swrl_predicates()) == 24
 
-    def test_owl_axioms_are_39(self, real_obac_library: OBACLibrary) -> None:
-        assert len(real_obac_library.owl_axioms()) == 39
+    def test_owl_axioms_are_41(self, real_obac_library: OBACLibrary) -> None:
+        # v3.1: +subscribesTo (L2-31) + hasSubscriptionScope (L2-32)
+        assert len(real_obac_library.owl_axioms()) == 41
 
     def test_active_disabled_distribution(self, real_obac_library: OBACLibrary) -> None:
-        """实测 v3.0 status × syntax 交叉：
-            active   × owl_axiom : 28
-            active   × owl_swrl  : 11   ⭐ 含 v1 必跑通的 canView/canEdit/canDelete
-            disabled × owl_axiom : 11
-            disabled × owl_swrl  : 12
-
-        含义：约半数谓词被标 disabled，可能是 v3.0 设计已写但尚未激活进 OWL 推理机。
-        AlitaSense SWRL Compiler (M2.07/08) 默认把 active 与 disabled 都接收编译，
-        因为我们走 SPARQL FILTER 路径，不依赖 OpenLLet。文档需说明此偏差。
+        """v3.1 status × syntax 交叉（M-OBAC2.1 后）：
+            active   × owl_axiom : 32   (+L2-17 +L2-19 +L2-31 +L2-32 vs v3)
+            active   × owl_swrl  : 17   (+L3-09 +L4-03 +L4-07 +L4-09 +L4-10 +L4-13)
+            disabled × owl_axiom : 9    (-L2-17 -L2-19)
+            disabled × owl_swrl  : 7    (-L3-09 -L4-03 -L4-07 -L4-09 -L4-10)
+            total active: 49 / 65
         """
         from collections import Counter
         ct = Counter((p.status, p.syntax) for p in real_obac_library)
-        assert ct[("active", "owl_axiom")] == 28
-        assert ct[("active", "owl_swrl")] == 11
-        assert ct[("disabled", "owl_axiom")] == 11
-        assert ct[("disabled", "owl_swrl")] == 12
+        assert ct[("active", "owl_axiom")] == 32
+        assert ct[("active", "owl_swrl")] == 17
+        assert ct[("disabled", "owl_axiom")] == 9
+        assert ct[("disabled", "owl_swrl")] == 7
 
-        # canView / canEdit / canDelete (v1 必跑通) 必须 active
-        for verb in ("canView", "canEdit", "canDelete"):
-            assert real_obac_library.by_name(verb).is_active, f"{verb} 必须 active"
+        # v2 首批 active L4 必须 active
+        for verb in ("canView", "canEdit", "canCreate", "canDelete",
+                     "canExport", "canDelegate", "canAudit", "canSubscribe"):
+            assert real_obac_library.by_name(verb).is_active, f"{verb} v2 必须 active"
 
 
 # ============================================================================
@@ -357,5 +358,5 @@ def test_legacy_load_obac_yaml_still_works() -> None:
     """M1.03 老代码 + scripts/verify_inputs.py 用的入口仍工作。"""
     data, stats = load_obac_yaml(OBAC_PATH)
     assert isinstance(stats, OBACYamlStats)
-    assert stats.predicate_count == 62
+    assert stats.predicate_count == 65  # v3.1 (M-OBAC2.1)
     assert "predicate_functions" in data
