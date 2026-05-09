@@ -40,6 +40,7 @@ from ..pipeline.query import (
 from ..sparql.generator import SPARQLGenerator
 from ..users.store import UserStore
 from .admin import router as admin_router
+from .mcp import router as mcp_router
 from .ontology import router as ontology_router
 from .pipeline import router as pipeline_router
 from .projects import router as projects_router
@@ -266,6 +267,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(admin_router)
+    app.include_router(mcp_router)
     app.include_router(ontology_router)
     app.include_router(pipeline_router)
     app.include_router(projects_router)
