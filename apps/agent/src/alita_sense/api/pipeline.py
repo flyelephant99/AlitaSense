@@ -348,9 +348,16 @@ def _is_derived(m: ParsedMapping) -> bool:
 
 
 async def _try_pool() -> aiomysql.Pool | None:
+    """获取 MySQL 连接池。若启动时 init 失败（如 DB 当时不可达），现场惰性重试。"""
     try:
         return get_pool()
     except RuntimeError:
+        pass
+    # 启动时 init 失败的话，现场重试一次（DB 已恢复 → 后续端点立刻可用，不需重启 agent）
+    try:
+        from ..db import init_pool
+        return await init_pool()
+    except Exception:
         return None
 
 
