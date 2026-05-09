@@ -1,6 +1,6 @@
 # Spec: AlitaSense — 基于本体的智能问数 Agent
 
-> **状态：** Draft v0.7
+> **状态：** Draft v0.8
 > **范围：** v1 产品原型（Prototype Validation），目标是跑通完整闭环并验证 LLM + OWL 2 QL + Ontop + OBAC 路径可行
 > **隶属：** 蓝象 AI 可信数据空间子模块
 
@@ -630,6 +630,109 @@ POST /pipeline/mappings/save              校验 → 备份 → 写盘（mtime �
 - 备份目录 `apps/ontop/backups/` 已 gitignored
 - v2: 操作审计日志（who saved what when）
 
+## 15. 能力底座（Capability Platform · v0.8 新增）
+
+### 15.1 定位调整
+
+> **AlitaSense 的角色从「样板智能体」演进为「能力底座」**：底层能力（OBDA / OBAC / 本体管理 / 映射创作）封装为标准 API，供蓝象其他垂直智能体调用。原工商问数功能降级为内置的 **第一个 reference project**，不在对外能力面暴露。
+
+### 15.2 Project Package（项目包）
+
+每个域 = 一个项目（Project）= 本体 + R2RML + OBAC + few-shot + 业务别名 一整套配置：
+
+```
+projects/
+└── business/                          ← 工商域（v1 reference）
+    ├── project.yaml                   ← manifest（id/name/version/capabilities/stats/default_source）
+    ├── tbox.ttl                       ← OWL 2 QL 本体
+    ├── mapping.obda                   ← R2RML 映射
+    ├── obac.yaml                      ← OBAC 谓词 + SWRL 规则
+    ├── aliases.yaml                   ← 业务别名（"科技公司"展开等）
+    ├── few_shot/                      ← NL→SPARQL 示例
+    └── README.md
+```
+
+`ProjectRegistry`（apps/agent/src/alita_sense/projects/）扫描该目录，每个含 `project.yaml` 的子目录自动注册为可用项目。
+
+**打包发布**：`make project-pack PROJECT=business` → `dist/projects/business-1.0.0.alita`（zip 格式，可分发给其他 Agent 团队）。
+
+### 15.3 三种暴露形态
+
+```
+              ┌──────────────────────────────────────┐
+              │  AlitaSense Core (FastAPI)           │
+              │  ├ /projects /sources /admin /pipeline │
+              │  ├ /mcp/* (能力底座对外面)             │
+              │  └ ProjectRegistry                    │
+              └──────────────┬───────────────────────┘
+                             │
+       ┌─────────────────────┼─────────────────────┐
+       ▼                     ▼                     ▼
+ [MCP-style HTTP]      [REST primitive]      [Python SDK]
+ GET  /mcp/tools       /projects /sources    pip install alita-sense-sdk
+ POST /mcp/call        /pipeline /admin      Client(...).ask(project, q)
+```
+
+### 15.4 对外的 5 个 MCP 工具
+
+| 工具 | 入参 | 用途 |
+|---|---|---|
+| `list_projects` | — | 列出底座挂载的所有项目 |
+| `describe_project` | project_id | 项目详情 + 本体类层级摘要（前 50 类 + 30 OP） |
+| `ask` | project_id, question, as_user | NL → SPARQL → SQL → 结果（含 chain + 证据） |
+| `query_sparql` | project_id, sparql, as_user | SPARQL 直查（OBAC 自动注入） |
+| `check_permission` | project_id, user, resource, action | OBAC 预检查（v1 简化按 scope_mode；v2 接 SWRL） |
+
+所有工具都带 **project_id** 参数，确保未来多项目运行时（spec §15.6）能按项目路由。
+
+工具协议向 MCP 看齐但走 HTTP（避免 stdio/SSE transport 复杂度）。**v2 升级到真 MCP SDK 时，SDK 用户代码无需改动**（Client API 不变，底层 transport 替换）。
+
+### 15.5 Python SDK
+
+```python
+from alita_sense_sdk import Client
+
+with Client(base_url="http://localhost:8800") as c:
+    for p in c.list_projects():
+        print(p.id, p.name)
+    
+    result = c.ask(project_id="business", question="蓝象的注册资本？", as_user="user_admin")
+    print(result.answer, result.sparql)
+    
+    perm = c.check_permission("business", "user_finance", "lx:Enterprise")
+    if not perm.allowed:
+        print(perm.reason)
+```
+
+异步版本 `AsyncClient` 同接口（适合 LangGraph / FastAPI 等异步运行时）。
+
+### 15.6 一期 vs 二期
+
+**一期（已落地）**：静态层 —— 项目元数据 API + MCP + SDK
+- 一个 AlitaSense 实例**只**真正运行 default 项目（即 business）
+- `list_projects` / `describe_project` 返回的项目清单是**真实的元数据**（manifest + 文件清单）
+- `ask` / `query_sparql` 仅对 default 项目生效；非 default 项目调用返回 `ok=false` 提示 v2 计划
+
+**二期（待启动）**：运行时多项目支持
+- 多 Ontop 容器编排（每项目 sidecar）
+- SPARQL 路由层（按 project_id 选 endpoint）
+- 项目热加载/卸载（上传 `.alita` 包 → 解压 → 启动 sidecar）
+- 触发条件：第二个 reference project（如司法/财税）真的要上线时
+
+### 15.7 决议
+
+| 决策点 | 一期选择 |
+|---|---|
+| 首要消费方 | 蓝象内部其他垂直 Agent（同语言） |
+| 优先暴露形态 | MCP-style HTTP + Python SDK + REST 同时具备 |
+| Skill 包封装 | 目录 + zip（`make project-pack` 输出 `.alita`） |
+| 认证 / 配额 | 暂不做（内部信任） |
+| 多租户 | 单实例多域（一期：单 default 运行；二期：多项目并行） |
+
+### 15.8 reference UI 处理
+
+v1 的工商问数 Web UI（`/`、`/pipeline`、`/ontology`）**保留作演示用**，Sidebar 分组重整为「参考实现 · 工商域」（标 ⓘ 提示）和「平台」两组。底座对外能力面只走 `/mcp` + `/projects` + `/sources` + `/admin` + `/pipeline` 数据。
+
 ---
 
 ## Changelog
@@ -643,3 +746,4 @@ POST /pipeline/mappings/save              校验 → 备份 → 写盘（mtime �
 | 2026-05-08 | v0.5 | §12 增 12.4 存储架构（纯虚拟化无物化，显式拒绝 triple store）+ 12.5 Ontop 工具链复用边界（v1 自研轻量解析器，v2 调 CLI 用 bootstrap/validate/to-r2rml） |
 | 2026-05-08 | v0.6 | 新增 §13 数据源管理：独立 `/sources` 一级菜单（与 settings 职责分离）；YAML 存储 + 密码脱敏 + 测试连接；M5b Phase A 已落地 |
 | 2026-05-08 | v0.7 | 新增 §14 映射创作工作流：`/pipeline/new` 三阶段 wizard；启发式 AI 推断 + serialize/validate/save 端点；备份回滚机制；M5b Phase B 已落地 |
+| 2026-05-09 | v0.8 | 新增 §15 能力底座：定位从样板 Agent 演进为水平能力层；Project Package 形式化（projects/business/）；`/mcp/tools` + `/mcp/call` 5 个工具；Python SDK；`make project-pack` 打包；M6 Phase 1 已落地，二期运行时多项目待启 |

@@ -37,6 +37,7 @@ pnpm-debug.log*
 apps/agent/sources.yaml
 apps/ontop/backups/*
 !apps/ontop/backups/.gitkeep
+dist/
 
 # IDE
 .vscode/

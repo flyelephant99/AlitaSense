@@ -8,12 +8,14 @@ import { getTheme, initThemeFromStorage, type Theme, toggleTheme } from "@/lib/t
 import { emitSampleClick, emitNewChat } from "@/lib/api";
 
 const NAV_ITEMS = [
-  { label: "问数",       icon: ChatIcon,     href: "/" },
-  { label: "本体",       icon: NetworkIcon,  href: "/ontology" },
-  { label: "智能数据管道", icon: PipelineIcon, href: "/pipeline" },
-  { label: "权限",       icon: ShieldIcon,   href: "/admin" },
-  { label: "数据源",     icon: DatabaseIcon, href: "/sources" },
-  { label: "设置",       icon: SettingsIcon, href: "/settings" },
+  // ── Reference UI（v1 工商域演示，对外不开放，仅供内部观察）──
+  { label: "问数",       icon: ChatIcon,     href: "/",          group: "ref" },
+  { label: "本体",       icon: NetworkIcon,  href: "/ontology",  group: "ref" },
+  { label: "智能数据管道", icon: PipelineIcon, href: "/pipeline",  group: "ref" },
+  // ── 平台能力（对外开放给智能体调用）──
+  { label: "权限",       icon: ShieldIcon,   href: "/admin",    group: "platform" },
+  { label: "数据源",     icon: DatabaseIcon, href: "/sources",  group: "platform" },
+  { label: "设置",       icon: SettingsIcon, href: "/settings", group: "platform" },
 ];
 
 const HISTORY_ITEMS = [
@@ -102,19 +104,37 @@ export default function Sidebar() {
         <span>新对话</span>
       </button>
 
-      {/* 主菜单 */}
+      {/* Reference UI · 工商域演示 */}
       <div className="px-2 pt-[14px] pb-[6px]">
+        <div
+          className="px-[10px] pb-2 text-[10px] tracking-widest uppercase flex items-center gap-1.5"
+          style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
+        >
+          <span>参考实现 · 工商域</span>
+          <span title="仅 v1 演示用。底座对外能力请走 MCP /sources /admin"
+                style={{ opacity: 0.5, cursor: "help" }}>ⓘ</span>
+        </div>
+        <nav className="flex flex-col gap-[2px]">
+          {NAV_ITEMS.filter((it) => it.group === "ref").map((item) => {
+            const active = item.href === "/"
+              ? pathname === "/"
+              : pathname.startsWith(item.href);
+            return <NavLink key={item.label} {...item} active={active} />;
+          })}
+        </nav>
+      </div>
+
+      {/* 平台能力 · 对外开放 */}
+      <div className="px-2 pt-[10px] pb-[6px]">
         <div
           className="px-[10px] pb-2 text-[10px] tracking-widest uppercase"
           style={{ fontFamily: "var(--font-jetbrains), monospace", color: "var(--text-tertiary)" }}
         >
-          主菜单
+          平台
         </div>
         <nav className="flex flex-col gap-[2px]">
-          {NAV_ITEMS.map((item) => {
-            const active = item.href === "/"
-              ? pathname === "/"
-              : pathname.startsWith(item.href);
+          {NAV_ITEMS.filter((it) => it.group === "platform").map((item) => {
+            const active = pathname.startsWith(item.href);
             return <NavLink key={item.label} {...item} active={active} />;
           })}
         </nav>

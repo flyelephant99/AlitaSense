@@ -1,4 +1,4 @@
-.PHONY: help install lint test demo dev-agent dev-web sync-ontology clean
+.PHONY: help install lint test demo dev-agent dev-web sync-ontology clean project-pack project-list
 
 # Ontop mapping 片段（M1.08）
 include apps/ontop/Makefile-syncmappings
@@ -15,6 +15,8 @@ help:
 	@echo "  make dev-agent        - 后端开发 (uvicorn :8800)"
 	@echo "  make dev-web          - 前端开发 (next :3030)"
 	@echo "  make verify-inputs    - 验证 TBox + OBAC YAML 可解析"
+	@echo "  make project-list     - 列出 projects/ 下所有已注册项目"
+	@echo "  make project-pack PROJECT=<id> - 把指定项目打成 .alita 压缩包"
 	@echo "  make clean            - 清理 __pycache__ / .next 等"
 
 install:
@@ -57,3 +59,46 @@ clean:
 	find . -type d \( -name __pycache__ -o -name .pytest_cache -o -name .mypy_cache -o -name .ruff_cache \) -prune -exec rm -rf {} +
 	find . -type d \( -name .next -o -name node_modules -o -name dist -o -name build \) -prune -exec rm -rf {} +
 	@echo "✓ 清理完成"
+
+# ─── Project Package · M6 Phase 1 ───────────────────────────────────────────
+# 把 projects/<id>/ 整个目录打成 .alita zip 包，供其他智能体拿走解压使用
+# 用法：make project-pack PROJECT=business
+# 输出：dist/projects/<id>-<version>.alita
+project-pack:
+	@if [ -z "$(PROJECT)" ]; then \
+		echo "用法: make project-pack PROJECT=<id>"; \
+		echo ""; \
+		echo "可用项目:"; \
+		ls projects/ 2>/dev/null | grep -v "^\." | sed 's/^/  · /'; \
+		exit 1; \
+	fi
+	@if [ ! -d "projects/$(PROJECT)" ]; then \
+		echo "❌ 项目不存在: projects/$(PROJECT)"; \
+		exit 1; \
+	fi
+	@if [ ! -f "projects/$(PROJECT)/project.yaml" ]; then \
+		echo "❌ 缺 manifest: projects/$(PROJECT)/project.yaml"; \
+		exit 1; \
+	fi
+	@VERSION=$$(awk '/^version:/ {print $$2; exit}' projects/$(PROJECT)/project.yaml | tr -d '"' ); \
+	mkdir -p dist/projects; \
+	OUT="dist/projects/$(PROJECT)-$${VERSION}.alita"; \
+	rm -f $$OUT; \
+	cd projects/$(PROJECT) && zip -qr ../../$$OUT . -x "backups/*" "*.bak.*" ".DS_Store"; \
+	cd ../.. ; \
+	echo "✓ 已打包: $$OUT"; \
+	ls -lh $$OUT; \
+	echo ""; \
+	echo "包内文件:"; \
+	unzip -l $$OUT | tail -n +2 | head -20
+
+project-list:
+	@echo "已加载的项目（来自 projects/ 目录扫描）："
+	@for d in projects/*/; do \
+		if [ -f "$$d/project.yaml" ]; then \
+			id=$$(awk '/^id:/ {print $$2; exit}' $$d/project.yaml); \
+			name=$$(awk -F: '/^name:/ {print $$2; exit}' $$d/project.yaml | sed 's/^ *//'); \
+			version=$$(awk '/^version:/ {print $$2; exit}' $$d/project.yaml | tr -d '"'); \
+			printf "  · %-15s v%-8s %s\n" "$$id" "$$version" "$$name"; \
+		fi; \
+	done
